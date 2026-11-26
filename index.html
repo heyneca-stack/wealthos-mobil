@@ -122,8 +122,12 @@ async function fetchAll(manual){if(busy||!data)return;busy=true;$('#fetch').clas
  finally{busy=false;$('#fetch').classList.remove('busy');render()}}
 
 /* ---- Rechnen und Zeichnen ---- */
-function calc(d,Q){let val=d.x||0,pre=d.x||0,day=0,has=false;const rows=d.p.map(([w,qty,fb])=>{const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
-  val+=v;pre+=prev!=null?qty*prev:v;if(prev!=null){day+=qty*(price-prev);has=true}return {w,name:q?.name||w,qty,price,v,pct:prev?100*(price/prev-1):null,fb:!q}});
+/* Mehrere Käufe derselben WKN werden zu einer Zeile zusammengefasst (Stück und Wert addiert). */
+function calc(d,Q){let val=d.x||0,pre=d.x||0,day=0,has=false;const by=new Map();
+ for(const [w,qty,fb] of d.p){const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
+  val+=v;pre+=prev!=null?qty*prev:v;if(prev!=null){day+=qty*(price-prev);has=true}
+  const r=by.get(w);if(r){r.qty+=qty;r.v+=v;r.n++}else by.set(w,{w,name:q?.name||w,qty,v,n:1,pct:prev?100*(price/prev-1):null,fb:!q})}
+ const rows=[...by.values()].map(r=>({...r,price:r.qty?r.v/r.qty:0}));
  return {val,day:has?day:null,pct:has&&pre>0?100*day/pre:null,rows}}
 const open=new Set(ls.get(K_OPEN,[])),standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}});
@@ -132,7 +136,7 @@ function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}});
  const C=data.d.map(d=>({d,...calc(d,Q)})),T=ls.get(K_TICK,{}),fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0);
  const dot=n=>{const k=T[n];if(k?.prev==null||k.cur==null)return '';const dv=k.cur-k.prev;return Math.abs(dv)<0.005?'eq':dv>0?'up':'dn'};
  M.innerHTML=`<div class="list">${C.map((c,i)=>`<div class="dep"><button class="row" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${eur(c.val)}${c.d.i!=null?` (<em class="${c.val-c.d.i>=0?'p':'n'}">${sgn(c.val-c.d.i)}</em>)`:''}</span></span>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></button>
-  ${open.has(c.d.n)?`<div class="pos"><table><tr><th>Wert</th><th>Kurs</th><th>Heute</th><th>€</th></tr>${c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<tr><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.</small></td><td class="${r.fb?'fb':''}">${r.price.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+Math.abs(r.pct).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td>${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>
+  ${open.has(c.d.n)?`<div class="pos"><table><tr><th>Wert</th><th>Kurs</th><th>Heute</th><th>€</th></tr>${c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<tr><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.fb?'fb':''}">${r.price.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+Math.abs(r.pct).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td>${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>
  ${!standalone&&/[#&]w=/.test(location.hash)?`<div class="hand">Für das Home-Symbol: hier kopieren, dann die App über das Symbol öffnen und „Link einfügen“ tippen.<button data-copy>Für das Home-Symbol kopieren</button></div>`:''}
  <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: onvista</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}</div>`}
 async function take(o){data=o;ls.set(K_DATA,o);toast(`${o.d.length} Depot${o.d.length===1?'':'s'} übernommen`);render();fetchAll(false)}
