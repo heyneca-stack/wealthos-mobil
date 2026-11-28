@@ -34,6 +34,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .box u{width:9px;height:9px;border-radius:50%;flex:none;background:transparent}.box u.up{background:#00e64d}.box u.dn{background:#ff1f1f}.box u.eq{background:#7d8894}
 .g{color:var(--zg)}.y{color:var(--zy)}.o{color:var(--zo)}.r{color:var(--zr)}
 .p{color:var(--pos)}.n{color:var(--neg)}
+/* Hochformat (einfach) */
 .list{display:flex;flex-direction:column;gap:4px;margin-top:10px}
 .dep{background:var(--panel)}
 .row{width:100%;border:0;background:transparent;display:grid;grid-template-columns:4px minmax(0,1fr) auto auto;gap:9px;align-items:center;padding:9px 10px 9px 0;text-align:left}
@@ -41,7 +42,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .row .nm{min-width:0}
 .row .nm b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .nm span{font-size:12px;color:var(--sub)}
-.row .nm span em{font-style:normal;font-weight:700}
+.nm em{font-style:normal;font-weight:700}
 .row .ch{font-size:13px;font-weight:800;text-align:right;min-width:9ch}
 .pos{border-top:1px solid var(--line);padding:2px 10px 6px 14px}
 .pos table{width:100%;border-collapse:collapse;font-size:12px}
@@ -51,7 +52,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pos td:first-child{text-align:left;padding-left:0;white-space:normal;max-width:0;width:100%}
 .pos td:first-child div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pos td:first-child small{color:var(--sub);font-size:10.5px}
+.pos tr[data-w]{cursor:pointer}
 .pos .fb{color:var(--sub)}
+/* Querformat mit Heatmap */
+.wide{margin-top:8px}
+.wr{display:grid;grid-template-columns:4px minmax(0,1fr) 316px 100px 82px;gap:8px;align-items:center;padding:6px 8px 6px 0;background:var(--panel);margin-bottom:3px;cursor:pointer}
+.wr .c{align-self:stretch}
+.wr.ps{background:var(--panel2)}.wr.ps .c{opacity:.45}
+.wr .nm{min-width:0}
+.wr .nm b{display:block;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr .nm span{display:block;font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr .ch{font-size:13px;font-weight:800;text-align:right}
+.wr .box{justify-self:end}
+.whd{position:sticky;top:0;z-index:5;background:var(--bg);cursor:default;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);margin-bottom:4px}
+.whd span{font-size:10px;font-weight:600;letter-spacing:.06em;color:var(--sub);text-align:right}
+.whd span.l{text-align:left}
+.hm{display:grid;grid-template-columns:repeat(8,36px);gap:4px}
+.hm i{font-style:normal;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:#2a3139}
+.hm i.g{background:var(--zg);color:#fff}.hm i.y{background:var(--zy);color:var(--ink)}.hm i.o{background:var(--zo);color:var(--ink)}.hm i.r{background:var(--zr);color:#fff}
+.whd .hm i{background:transparent;height:auto;font-size:10px;font-weight:600;color:var(--sub)}
 .foot{margin-top:10px;font-size:11px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 12px}
 .foot .w{color:var(--toast)}
 .empty{background:var(--panel);padding:16px;margin-top:12px;font-size:13px;color:var(--sub)}
@@ -61,7 +80,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hand button{display:block;width:100%;margin-top:8px;background:var(--ink);color:var(--toast);border:0;padding:10px;font-weight:800;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);background:var(--toast);color:var(--ink);padding:9px 14px;font-weight:700;font-size:12.5px;box-shadow:0 12px 34px rgba(0,0,0,.55);max-width:92vw;z-index:20}
 .veil{position:fixed;inset:0;background:rgba(5,8,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
-.dlg{background:var(--panel2);border:1px solid #2f3b47;width:min(460px,100%);padding:14px}
+.dlg{background:var(--panel2);border:1px solid #2f3b47;width:min(460px,100%);max-height:100%;overflow:auto;padding:14px}
 .dlg h3{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--sub);display:flex;justify-content:space-between;align-items:center}
 .dlg h3 button{border:0;background:transparent;font-size:16px;color:var(--sub);padding:0 2px}
 .dlg p{margin:0 0 8px;font-size:12px;color:var(--sub)}
@@ -70,6 +89,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dlg .go{background:var(--toast);color:var(--ink);border:0;padding:7px 16px;font-weight:800}
 .dlg .sec{border:1px solid var(--line);background:transparent;padding:7px 12px}
 .dlg .del{border:1px solid #5a2a31;background:transparent;color:var(--neg);padding:7px 12px;margin-right:auto}
+.seg{display:flex;justify-content:space-between;align-items:center;margin:2px 0 12px;font-size:13px}
+.seg div{display:flex;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;color:var(--sub);padding:6px 12px;font-weight:700}
+.seg button.on{background:var(--toast);color:var(--ink)}
+.inf{width:min(340px,100%)}
+.inf h3 span{display:flex;align-items:center;gap:7px;color:var(--text);font-size:13px;letter-spacing:0;text-transform:none;font-weight:800}
+.inf h3 span i{width:4px;height:15px;display:inline-block}
+.dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:12.5px;margin-bottom:10px}
+.dl dt{color:var(--sub)}.dl dd{margin:0;text-align:right;font-weight:700;display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.hm4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 5px}
+.hm4 div{display:flex;flex-direction:column;gap:2px}
+.hm4 small{font-size:10px;color:var(--sub);text-align:center;font-weight:600}
+.hm4 i{font-style:normal;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:#2a3139}
+.hm4 i.g{background:var(--zg);color:#fff}.hm4 i.y{background:var(--zy);color:var(--ink)}.hm4 i.o{background:var(--zo);color:var(--ink)}.hm4 i.r{background:var(--zr);color:#fff}
 </style>
 </head>
 <body>
@@ -77,26 +110,41 @@ button{font:inherit;color:inherit;cursor:pointer}
 <main id="main"></main>
 <script>
 (()=>{'use strict';
-const API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',EVERY=15*60e3;
+const VERSION='M2',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',EVERY=15*60e3;
 const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
 const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
+/* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
+const PER=[['5J',1850],['3J',1110],['1J',370],['YTD',0],['6M',195],['3M',100],['1M',35],['10TT',14]];
 const $=s=>document.querySelector(s);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=v=>Math.round(v).toLocaleString('de-DE')+' €';
 const sgn=v=>(v>0?'+':v<0?'−':'±')+Math.abs(Math.round(v)).toLocaleString('de-DE')+' €';
 const pc=v=>(v>=0?'+':'−')+Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
+const num=(v,d=2)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const zc=p=>p>=0.5?'g':p>=0?'y':p>-0.5?'o':'r';
 const box=(p,dot)=>`<span class="box">${p==null?'<em>–</em><i></i>':`<em class="${zc(p)}">${pc(p)}</em><i class="${zc(p)}">${p>=0?'▲':'▼'}</i>`}<u class="${dot||''}"></u></span>`;
+const tile=v=>v==null?'<i></i>':`<i class="${zc(v)}">${(v>=0?'+':'−')+(Math.abs(v)>=10?Math.round(Math.abs(v)).toLocaleString('de-DE'):num(Math.abs(v),1))}</i>`;
+const isoLocal=t=>[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
+const dn=iso=>Math.round(Date.parse(iso+'T12:00:00Z')/864e5);          // Tageszahl wie in WealthOS (Link v2)
+const dIso=n=>new Date((n-0.5)*864e5).toISOString().slice(0,10);
+const deD=n=>{const s=dIso(n);return s.slice(8)+'.'+s.slice(5,7)+'.'+s.slice(0,4)};
+function starts(){const t=isoLocal(new Date()),T=dn(t),y=+t.slice(0,4);return PER.map(([k,d])=>k==='YTD'?dn((y-1)+'-12-31'):T-d)}
 let toastT=0;function toast(m){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t)}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),3800)}
 
 /* ---- Bestände: aus dem Link (#w=…) oder aus dem Gerätespeicher; der neuere Stand gilt ---- */
 async function unpack(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const u=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));const o=JSON.parse(await new Response(st).text());
- if(!o||o.v!==1||!Array.isArray(o.d))throw new Error('unbekanntes Format');return o}
+ if(!o||![1,2].includes(o.v)||!Array.isArray(o.d))throw new Error('unbekanntes Format');return o}
 const fromText=t=>{const m=/[#&]w=([A-Za-z0-9_-]+)/.exec(t||'');return m?unpack(m[1]):Promise.reject(new Error('kein WealthOS-Link'))};
 let data=ls.get(K_DATA,null);
 async function loadHash(){if(!/[#&]w=/.test(location.hash))return;try{const o=await fromText(location.hash);if(!data||String(o.t)>=String(data.t)){data=o;ls.set(K_DATA,o)}}catch(e){toast('Link nicht lesbar: '+e.message)}}
+/* Pfeil- und Zonenfarben aus WealthOS (Link v2); sonst die Standardfarben */
+function applyColors(){const z=Array.isArray(data?.z)?data.z:[],r=document.documentElement.style;['zg','zy','zo','zr'].forEach((k,i)=>{if(/^#[0-9a-f]{6}$/i.test(z[i]||''))r.setProperty('--'+k,z[i]);else r.removeProperty('--'+k)})}
+/* Depotverlauf aus dem Link: Abstände in Tagen und Werte, je Paar */
+const pairs=a=>{const o=[];let d=0;for(let i=0;i+1<(a||[]).length;i+=2){d+=a[i];o.push([d,a[i+1]])}return o};
+let decCache=null;
+function dec(){if(decCache?.data===data)return decCache.m;const m=new Map();for(const d of data?.d||[])m.set(d.n,{s:pairs(d.s),f:pairs(d.f)});decCache={data,m};return m}
 
 /* ---- onvista (wie in WealthOS: Tradegate, sonst andere deutsche Börse in EUR, sonst Heimatbörse umgerechnet) ---- */
 async function J(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
@@ -108,54 +156,109 @@ function pick(s){const ql=s.quoteList?.list||[],ok=q=>Number(q.last)>0,mk=q=>q.m
 const fxCache={};
 async function fx(c){c=String(c||'EUR').trim();if(c.toUpperCase()==='EUR')return 1;const gbx=/^GB[Xp]$/i.test(c)&&c!=='GBP',k=gbx?'GBP':c.toUpperCase();
  if(!(k in fxCache))fxCache[k]=J(API+'currencies/'+k+'EUR/snapshot').then(d=>Number(d?.quote?.last)||null).catch(()=>null);const r=await fxCache[k];return r?(gbx?r/100:r):null}
-async function quote(w,map){const m=await resolve(w,map);if(!m)throw new Error('nicht gefunden');
- const q=pick(await J(API+(TYPE[m.t]||'stocks')+'/ISIN:'+m.isin+'/snapshot'));if(!q)throw new Error('kein Kurs');
+/* Stichtagskurse für die Zeitraum-Kacheln: einmal am Tag je Wert aus dem onvista-Kursverlauf (5 Jahre), gespeichert werden nur 8 Kurse */
+async function refs(s,q,m,st){const ins=s.instrument||{},id=q.market?.idNotation;if(!id||!ins.entityValue)return null;
+ const h=await J(API+'instruments/'+(ins.entityType||m.t||'STOCK')+'/'+ins.entityValue+'/eod_history?idNotation='+id+'&range=Y10&startDate='+dIso(st[0]-10));
+ const f=await fx(h.isoCurrency||q.isoCurrency||'EUR');if(!f)return null;const t=h.datetimeLast||[],c=h.last||[];
+ const pts=[];for(let i=0;i<t.length;i++)if(c[i]>0)pts.push([dn(new Date(t[i]*1000).toISOString().slice(0,10)),c[i]*f]);
+ return st.map(S=>{let v=null;for(const [d,p] of pts){if(d>S)break;v=p}return v==null?null:Math.round(v*1e4)/1e4})}
+async function quote(w,map,R,st){const m=await resolve(w,map);if(!m)throw new Error('nicht gefunden');
+ const s=await J(API+(TYPE[m.t]||'stocks')+'/ISIN:'+m.isin+'/snapshot'),q=pick(s);if(!q)throw new Error('kein Kurs');
  const f=await fx(q.isoCurrency||'EUR');if(!f)throw new Error('ohne Umrechnungskurs');
+ if(R.r[w]===undefined)try{R.r[w]=await refs(s,q,m,st)}catch(_){/* nächster Abruf versucht es erneut */}
  return {price:Number(q.last)*f,prev:Number(q.previousLast)>0?Number(q.previousLast)*f:null,at:q.datetimeLast||null,name:m.name}}
 let busy=false;
 async function fetchAll(manual){if(busy||!data)return;busy=true;$('#fetch').classList.add('busy');$('#stamp').textContent='…';
- const map=ls.get(K_MAP,{}),Q=ls.get(K_Q,{t:null,q:{}}),miss=[];for(const k in fxCache)delete fxCache[k];
+ const map=ls.get(K_MAP,{}),Q=ls.get(K_Q,{t:null,q:{}}),miss=[],today=isoLocal(new Date()),st=starts();for(const k in fxCache)delete fxCache[k];
+ let R=ls.get(K_REF,null);if(!R||R.d!==today)R={d:today,r:{}};
  const ws=[...new Set(data.d.flatMap(d=>d.p.map(p=>p[0])))];let ok=0;
- try{for(let i=0;i<ws.length;i+=6)await Promise.all(ws.slice(i,i+6).map(w=>quote(w,map).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true})));
-  ls.set(K_MAP,map);if(ok){Q.t=new Date().toISOString();Q.miss=miss;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});for(const d of data.d){const v=Math.round(calc(d,Q).val*100)/100;T[d.n]={prev:T[d.n]?.cur??null,cur:v}}ls.set(K_TICK,T)}
+ try{for(let i=0;i<ws.length;i+=6)await Promise.all(ws.slice(i,i+6).map(w=>quote(w,map,R,st).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true})));
+  ls.set(K_MAP,map);ls.set(K_REF,R);
+  if(ok){Q.t=new Date().toISOString();Q.miss=miss;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
+   for(const d of data.d){const v=Math.round(calc(d,Q).val*100)/100;T[d.n]={prev:T[d.n]?.cur??null,cur:v}}
+   for(const w of ws){const p=Q.q[w]?.price;if(p!=null)T['w:'+w]={prev:T['w:'+w]?.cur??null,cur:Math.round(p*1e4)/1e4}}ls.set(K_TICK,T)}
   if(manual||!ok)toast(ok?`Kurse aktualisiert: ${ok} von ${ws.length}`:'onvista nicht erreichbar – letzter Stand bleibt')}
  finally{busy=false;$('#fetch').classList.remove('busy');render()}}
 
-/* ---- Rechnen und Zeichnen ---- */
-/* Mehrere Käufe derselben WKN werden zu einer Zeile zusammengefasst (Stück und Wert addiert). */
-function calc(d,Q){let val=d.x||0,pre=d.x||0,day=0,has=false;const by=new Map();
- for(const [w,qty,fb] of d.p){const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
+/* ---- Rechnen ----
+   Performance (Klammer): Wert heute − investiert (egal wann), in % des investierten Betrags.
+   Kachel Wert: Kurs heute zum Kurs am Stichtag; grau, wenn der erste Kauf später war oder es keinen Kurs gibt.
+   Kachel Depot: (Wert heute − Wert am Stichtag − Kapitalflüsse seitdem) / (Wert am Stichtag + Flüsse); grau vor dem Depotstart.
+   Liegt der Stichtag nach dem letzten Wert im Link, rechnet die App den Depotwert am Stichtag aus Stück × Stichtagskurs.
+   Fehlt im Link ein Wert nahe am Stichtag (Link älter als rund 4 Monate), bleibt die Kachel grau. */
+function calc(d,Q,R,st){let val=d.x||0,pre=d.x||0,day=0,has=false;const by=new Map();
+ for(const [w,qty,fb,cost,buy] of d.p){const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
   val+=v;pre+=prev!=null?qty*prev:v;if(prev!=null){day+=qty*(price-prev);has=true}
-  const r=by.get(w);if(r){r.qty+=qty;r.v+=v;r.n++}else by.set(w,{w,name:q?.name||w,qty,v,n:1,pct:prev?100*(price/prev-1):null,fb:!q})}
- const rows=[...by.values()].map(r=>({...r,price:r.qty?r.v/r.qty:0}));
- return {val,day:has?day:null,pct:has&&pre>0?100*day/pre:null,rows}}
+  let r=by.get(w);if(!r)by.set(w,r={w,name:q?.name||w,qty:0,v:0,cost:0,hasCost:cost!=null,n:0,buy:0,price,prev,pct:prev?100*(price/prev-1):null,fb:!q});
+  r.qty+=qty;r.v+=v;r.n++;if(cost!=null)r.cost+=cost;if(buy&&(!r.buy||buy<r.buy))r.buy=buy}
+ const rows=[...by.values()].map(r=>({...r,day:r.prev!=null?r.qty*(r.price-r.prev):null,perf:r.hasCost&&r.cost>0?r.v-r.cost:null,perfPct:r.hasCost&&r.cost>0?100*(r.v/r.cost-1):null}));
+ const out={val,day:has?day:null,pct:has&&pre>0?100*day/pre:null,rows,perf:d.i!=null?val-d.i:null,perfPct:d.i>0?100*(val/d.i-1):null};
+ if(!R||!st)return out;
+ for(const r of rows){const ref=R.r?.[r.w];r.h=st.map((S,k)=>r.buy&&r.buy>S?null:ref?.[k]>0?100*(r.price/ref[k]-1):null)}
+ const D=dec().get(d.n),last=D?.s?.at(-1)?.[0];
+ out.h=st.map((S,k)=>{if(!D?.s?.length||(d.sd&&d.sd>S))return null;let Vs=null,F=0;
+  if(S>=last){Vs=d.x||0;for(const [w,qty] of d.p){const ref=R.r?.[w]?.[k];if(!(ref>0))return null;Vs+=qty*ref}}
+  else{let at=null,nx=null;for(const [dd,v] of D.s){if(dd>S){nx=[dd,v];break}at=dd;Vs=v}if(at==null||S-at>10)return null;
+  if(nx&&S>at&&nx[0]-at>4&&nx[0]-at<=10)Vs+=(nx[1]-Vs)*(S-at)/(nx[0]-at);   // zwischen zwei Wochenwerten linear wie am PC
+    // Link zu alt für diesen Stichtag → grau
+  for(const [fd,a] of D.f)if(fd>at)F+=a}
+  const den=Vs+F;return den>0?100*(val-Vs-F)/den:null});
+ return out}
+
+/* ---- Zeichnen ---- */
 const open=new Set(ls.get(K_OPEN,[])),standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
-function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}});
+const LAND=matchMedia('(orientation: landscape)');
+const wideOn=()=>LAND.matches&&ls.get(K_VIEW,'heat')!=='simple';
+let C=[],T={};
+const dot=k=>{const t=T[k];if(t?.prev==null||t.cur==null)return '';const dv=t.cur-t.prev;return Math.abs(dv)<0.00005?'eq':dv>0?'up':'dn'};
+const perfTxt=(a,p,withEur)=>a==null?'':` (<em class="${a>=0?'p':'n'}">${withEur?sgn(a)+' | ':''}${p==null?'':pc(p)}</em>)`;
+function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R=ls.get(K_REF,{r:{}}),st=starts();T=ls.get(K_TICK,{});
  const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
  if(!data){M.innerHTML=`<div class="empty"><b>Noch keine Bestände.</b><button class="big" data-paste>📋 Link einfügen</button>Vorher den WealthOS-Link kopieren: in der Mail den Link lange drücken → <b>Link kopieren</b>. Oder in Safari den Link öffnen und dort auf <b>Für das Home-Symbol kopieren</b> tippen.<br><br>Den Link erzeugt WealthOS am PC: Einstellungen → <b>📱 Mobil</b> → Depots anhaken → <b>Link kopieren</b>.</div>`;return}
- const C=data.d.map(d=>({d,...calc(d,Q)})),T=ls.get(K_TICK,{}),fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0);
- const dot=n=>{const k=T[n];if(k?.prev==null||k.cur==null)return '';const dv=k.cur-k.prev;return Math.abs(dv)<0.005?'eq':dv>0?'up':'dn'};
- M.innerHTML=`<div class="list">${C.map((c,i)=>`<div class="dep"><button class="row" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${eur(c.val)}${c.d.i!=null?` (<em class="${c.val-c.d.i>=0?'p':'n'}">${sgn(c.val-c.d.i)}</em>)`:''}</span></span>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></button>
-  ${open.has(c.d.n)?`<div class="pos"><table><tr><th>Wert</th><th>Kurs</th><th>Heute</th><th>€</th></tr>${c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<tr><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.fb?'fb':''}">${r.price.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+Math.abs(r.pct).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})}</td><td>${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>
- ${!standalone&&/[#&]w=/.test(location.hash)?`<div class="hand">Für das Home-Symbol: hier kopieren, dann die App über das Symbol öffnen und „Link einfügen“ tippen.<button data-copy>Für das Home-Symbol kopieren</button></div>`:''}
- <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: onvista</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}</div>`}
+ applyColors();C=data.d.map(d=>({d,...calc(d,Q,R,st)}));const fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0),wide=wideOn();
+ const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">DEPOT · WERT</span><div class="hm">${PER.map(p=>`<i>${p[0]}</i>`).join('')}</div><span>HEUTE</span><span>€</span></div>
+  ${C.map((c,i)=>`<div class="wr" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${eur(c.val)}${perfTxt(c.perf,c.perfPct,true)}</span></span><div class="hm">${(c.h||PER.map(()=>null)).map(tile).join('')}</div>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></div>
+   ${open.has(c.d.n)?c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<div class="wr ps" data-i="${i}" data-w="${esc(r.w)}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(r.name)}</b><span>${eur(r.v)}${perfTxt(r.perf,r.perfPct,true)}</span></span><div class="hm">${(r.h||PER.map(()=>null)).map(tile).join('')}</div>${box(r.pct,dot('w:'+r.w))}<span class="ch ${r.day==null?'':r.day>=0?'p':'n'}">${r.day==null?'–':sgn(r.day)}</span></div>`).join('')+(c.d.x&&c.rows.length?`<div class="wr ps" style="cursor:default"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>Ohne WKN (fest)</b><span>${eur(c.d.x)}</span></span></div>`:''):''}`).join('')}</div>`
+ :`<div class="list">${C.map((c,i)=>`<div class="dep"><button class="row" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${eur(c.val)}${perfTxt(c.perf,c.perfPct,false)}</span></span>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></button>
+  ${open.has(c.d.n)?`<div class="pos"><table><tr><th>Wert</th><th>Kurs</th><th>Heute</th><th>€</th></tr>${c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<tr data-i="${i}" data-w="${esc(r.w)}"><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.fb?'fb':''}">${num(r.price)}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+num(Math.abs(r.pct),1)}</td><td>${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>`;
+ M.innerHTML=body+`${!standalone&&/[#&]w=/.test(location.hash)?`<div class="hand">Für das Home-Symbol: hier kopieren, dann die App über das Symbol öffnen und „Link einfügen“ tippen.<button data-copy>Für das Home-Symbol kopieren</button></div>`:''}
+ <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: onvista</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}${data.v<2?'<span class="w">Für Zeiträume und Performance neuen Link aus WealthOS übertragen</span>':Date.now()-Date.parse(data.t)>120*864e5?'<span class="w">Link älter als 4 Monate – bitte neu übertragen</span>':''}<span>${VERSION}</span></div>`}
+
+/* ---- Infofenster: Depot (rechte Hälfte der Zeile) oder Wert (Tippen auf den Wert) ---- */
+function info(i,w){const c=C[i];if(!c)return;const r=w?c.rows.find(x=>x.w===w):null,o=r||c,col=esc(c.d.c||'#5d6873');
+ const dl=[];if(r){dl.push(['Kurs',`${num(r.price)} €`],['WKN',esc(r.w)],['Stück',r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})],['Käufe',String(r.n)]);if(r.buy)dl.push(['Erster Kauf',deD(r.buy)])}
+ dl.push(['Wert',eur(r?r.v:c.val)]);const inv=r?(r.hasCost?r.cost:null):c.d.i;if(inv!=null)dl.push(['Investiert',eur(inv)]);
+ if(o.perf!=null)dl.push(['Performance',`<span class="${o.perf>=0?'p':'n'}">${sgn(o.perf)} | ${pc(o.perfPct)}</span>`]);
+ dl.push(['Heute',`${box(o.pct,dot(r?'w:'+r.w:c.d.n))}<span class="${o.day==null?'':o.day>=0?'p':'n'}">${o.day==null?'–':sgn(o.day)}</span>`]);
+ const h=o.h||PER.map(()=>null),grid=k=>`<div class="hm4">${PER.slice(k,k+4).map((p,j)=>`<div><small>${p[0]}</small>${tile(h[k+j])}</div>`).join('')}</div>`;
+ const v=document.createElement('div');v.className='veil';
+ v.innerHTML=`<div class="dlg inf"><h3><span><i style="background:${col}"></i>${esc(r?r.name:c.d.n)}</span><button data-x aria-label="Schließen">✕</button></h3><dl class="dl">${dl.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>${grid(0)}<div style="height:5px"></div>${grid(4)}</div>`;
+ v.onclick=e=>{if(e.target===v||e.target.closest('[data-x]'))v.remove()};document.body.appendChild(v)}
+
 async function take(o){data=o;ls.set(K_DATA,o);toast(`${o.d.length} Depot${o.d.length===1?'':'s'} übernommen`);render();fetchAll(false)}
 document.addEventListener('click',async e=>{
  if(e.target.closest('[data-paste]')){let t='';try{t=await navigator.clipboard.readText()}catch(_){}
   if(!t){toast('Kein Link in der Zwischenablage – bitte über ⚙ einfügen');return}try{await take(await fromText(t))}catch(err){toast('Nicht übernommen: '+err.message)}return}
  if(e.target.closest('[data-copy]')){try{await navigator.clipboard.writeText(location.href);toast('Kopiert – jetzt die App über das Home-Symbol öffnen und „Link einfügen“ tippen')}catch(_){toast('Kopieren nicht möglich – Link in der Mail lange drücken → Link kopieren')}return}
- const r=e.target.closest('.row');if(r){const n=data.d[+r.dataset.i].n;open.has(n)?open.delete(n):open.add(n);ls.set(K_OPEN,[...open]);render()}});
+ const w=e.target.closest('[data-w]');if(w){info(+w.dataset.i,w.dataset.w);return}
+ const r=e.target.closest('.row,.wr[data-i]');if(!r)return;const i=+r.dataset.i,b=r.getBoundingClientRect();
+ if(e.clientX-b.left>b.width/2){info(i);return}   // rechte Hälfte: Info
+ const n=data.d[i].n;open.has(n)?open.delete(n):open.add(n);ls.set(K_OPEN,[...open]);render()});
 $('#fetch').onclick=()=>fetchAll(true);
+LAND.addEventListener?.('change',render);
 
-/* ---- ⚙: Link einfügen (für die Home-Bildschirm-App) und Bestände löschen ---- */
-$('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';
- v.innerHTML=`<div class="dlg"><h3>Bestände <button data-x aria-label="Schließen">✕</button></h3><p>${data?`${data.d.length} Depot${data.d.length===1?'':'s'} (${data.d.map(d=>esc(d.n)).join(', ')}) · übertragen ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Noch keine Bestände.'}</p>
+/* ---- ⚙: Ansicht im Querformat, Link einfügen (für die Home-Bildschirm-App) und Bestände löschen ---- */
+$('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';const view=ls.get(K_VIEW,'heat');
+ v.innerHTML=`<div class="dlg"><h3>Einstellungen <button data-x aria-label="Schließen">✕</button></h3>
+ <div class="seg"><span>Querformat</span><div><button data-v="heat" class="${view!=='simple'?'on':''}">Heatmap</button><button data-v="simple" class="${view==='simple'?'on':''}">Einfach</button></div></div>
+ <p>${data?`${data.d.length} Depot${data.d.length===1?'':'s'} (${data.d.map(d=>esc(d.n)).join(', ')}) · übertragen ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Noch keine Bestände.'}</p>
  <p>Neuen Link aus WealthOS (📱 Mobil → Link kopieren) hier einfügen:</p><textarea id="lnk" placeholder="https://…#w=…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
  <div class="f">${data?'<button class="del" data-del>Löschen</button>':''}<button class="sec" data-x>Abbrechen</button><button class="go" data-ok>Übernehmen</button></div></div>`;
  document.body.appendChild(v);
  v.onclick=async e=>{if(e.target===v||e.target.closest('[data-x]')){v.remove();return}
+  const s=e.target.closest('[data-v]');if(s){ls.set(K_VIEW,s.dataset.v);v.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b===s));render();return}
   const d=e.target.closest('[data-del]');if(d){if(!d.dataset.ask){d.dataset.ask=1;d.textContent='Wirklich löschen?';return}
-   for(const k of [K_DATA,K_Q,K_OPEN,K_TICK])try{localStorage.removeItem(k)}catch(_){}data=null;history.replaceState(null,'',location.pathname);v.remove();render();toast('Bestände gelöscht');return}
+   for(const k of [K_DATA,K_Q,K_OPEN,K_TICK,K_REF])try{localStorage.removeItem(k)}catch(_){}data=null;history.replaceState(null,'',location.pathname);v.remove();render();toast('Bestände gelöscht');return}
   if(e.target.closest('[data-ok]')){try{const o=await fromText($('#lnk').value);history.replaceState(null,'',location.pathname);v.remove();await take(o)}catch(err){toast('Nicht übernommen: '+err.message)}}}};
 
 /* ---- Start: anzeigen, abrufen, alle 15 Minuten und beim Zurückkehren erneut ---- */
