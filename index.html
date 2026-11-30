@@ -112,7 +112,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <main id="main"></main>
 <script>
 (()=>{'use strict';
-const VERSION='M7',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
+/* Versionen ab V007-001 (vorher M2–M7). Für App-Stände M7, die nur „M+Zahl“ erkennen: VERSION='M99' */
+const VERSION='V007-001',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
 const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
@@ -284,9 +285,10 @@ $('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';
 const autoOn=()=>ls.get(K_AUTO,true)!==false,autoTime=()=>{const n=new Date(),d=n.getDay(),h=n.getHours();return d!==0&&d!==6&&h>=7&&h<23},autoOk=()=>autoOn()&&autoTime();
 /* Selbst-Aktualisierung (M7): Beim Öffnen und beim Zurückkehren (höchstens alle 10 Min.) die App-Datei frisch vom Server holen.
    cache:'reload' erneuert dabei auch den Zwischenspeicher des iPhones. Ist die Version neuer, einmal neu laden – Bestände bleiben. */
+const vnum=v=>{let m=/^V(\d+)-(\d+)$/.exec(v);if(m)return +m[1]*1000+ +m[2];m=/^M(\d+)$/.exec(v);return m?+m[1]:0};
 async function selfUpdate(){try{const k='wom_upd',last=+sessionStorage.getItem(k)||0;if(Date.now()-last<10*60e3)return;sessionStorage.setItem(k,String(Date.now()));
- const t=await fetch(location.pathname,{cache:'reload'}).then(r=>r.ok?r.text():'');const m=/VERSION='(M\d+)'/.exec(t);
- if(m&&+m[1].slice(1)>+VERSION.slice(1)){toast(`Neue Version ${m[1]} – wird geladen`);setTimeout(()=>location.reload(),900)}}catch(_){}}
+ const t=await fetch(location.pathname,{cache:'reload'}).then(r=>r.ok?r.text():'');const m=/const VERSION='([^']+)'/.exec(t);
+ if(m&&vnum(m[1])>vnum(VERSION)){toast(`Neue Version ${m[1]} – wird geladen`);setTimeout(()=>location.reload(),900)}}catch(_){}}
 (async()=>{await loadHash();render();selfUpdate();if(data&&(autoOk()||!ls.get(K_Q,{}).t))fetchAll(false);
  setInterval(()=>{if(document.visibilityState==='visible'&&autoOk())fetchAll(false)},EVERY);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')selfUpdate();if(document.visibilityState!=='visible'||!data||!autoOk())return;const t=ls.get(K_Q,{}).t;if(!t||Date.now()-Date.parse(t)>5*60e3)fetchAll(false)});
