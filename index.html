@@ -113,7 +113,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 (()=>{'use strict';
 /* Versionen ab V007-001 (vorher M2–M7). Für App-Stände M7, die nur „M+Zahl“ erkennen: VERSION='M99' */
-const VERSION='V007-001',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
+const VERSION='V007-003',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
 const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
@@ -150,12 +150,12 @@ let decCache=null;
 function dec(){if(decCache?.data===data)return decCache.m;const m=new Map();for(const d of data?.d||[])m.set(d.n,{s:pairs(d.s),f:pairs(d.f)});decCache={data,m};return m}
 
 /* ---- onvista (wie in WealthOS: Tradegate, sonst andere deutsche Börse in EUR, sonst Heimatbörse umgerechnet) ---- */
-/* Bremse: Antwortet onvista mit 429 „zu viele Anfragen“, pausiert die App alle Abrufe 1 h (bei Wiederholung 2/4/8 h). */
-const K_PAUSE='wom_pause',K_STEP='wom_step',pauseUntil=()=>+ls.get(K_PAUSE,0)||0,paused=()=>Date.now()<pauseUntil();
-const hhmm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-async function J(u){if(paused())throw new Error('pausiert');const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});
- if(r.status===429){if(!paused()){const st=Math.min(3,+ls.get(K_STEP,0)||0);ls.set(K_PAUSE,Date.now()+[1,2,4,8][st]*3600e3);ls.set(K_STEP,st+1)}throw new Error('zu viele Anfragen')}
- if(!r.ok)throw new Error('HTTP '+r.status);if(ls.get(K_STEP,0))ls.set(K_STEP,0);return await r.json()}finally{clearTimeout(t)}}
+/* Sperre (V007-003): Antwortet onvista mit 429 „zu viele Anfragen“, bricht der Abruf ab und ein Hinweis erscheint. Keine Pause:
+   ↻ versucht es sofort wieder, die Automatik wartet danach 15 Minuten. Alte Pausen-Einträge werden entfernt. */
+let hit=0;try{localStorage.removeItem('wom_pause');localStorage.removeItem('wom_step')}catch(_){}
+async function J(u){if(hit)throw new Error('zu viele Anfragen');const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});
+ if(r.status===429){hit=Date.now();throw new Error('zu viele Anfragen')}
+ if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function resolve(w,map){if(map[w]?.isin)return map[w];const d=await J(API+'instruments/query?searchValue='+encodeURIComponent(w));
  const x=(d.list||[]).find(i=>String(i.wkn||'').toUpperCase()===w.toUpperCase());return x?map[w]={t:x.entityType,isin:x.isin,name:x.name}:null}
 function pick(s){const ql=s.quoteList?.list||[],ok=q=>Number(q.last)>0,mk=q=>q.market?.name||'';
@@ -175,17 +175,17 @@ async function quote(w,map,R,st){const m=await resolve(w,map);if(!m)throw new Er
  const f=await fx(q.isoCurrency||'EUR');if(!f)throw new Error('ohne Umrechnungskurs');
  if(R.r[w]===undefined&&R.budget>0){R.budget--;try{R.r[w]=await refs(s,q,m,st)}catch(_){/* nächster Abruf versucht es erneut */}}
  return {price:Number(q.last)*f,prev:Number(q.previousLast)>0?Number(q.previousLast)*f:null,at:q.datetimeLast||null,name:m.name}}
-let busy=false;
-async function fetchAll(manual){if(busy||!data)return;if(paused()){if(manual)toast(`onvista bremst – nächster Versuch um ${hhmm(pauseUntil())} Uhr`);render();return}busy=true;$('#fetch').classList.add('busy');$('#stamp').textContent='…';
+let busy=false,hitAt=0;
+async function fetchAll(manual){if(busy||!data)return;if(!manual&&hitAt&&Date.now()-hitAt<15*60e3)return;busy=true;hit=0;$('#fetch').classList.add('busy');$('#stamp').textContent='…';
  const map=ls.get(K_MAP,{}),Q=ls.get(K_Q,{t:null,q:{}}),miss=[],today=isoLocal(new Date()),st=starts();for(const k in fxCache)delete fxCache[k];
  let R=ls.get(K_REF,null);if(!R||R.d!==today)R={d:today,r:{}};R.budget=15;   // Kursverläufe für die Kacheln: höchstens 15 Werte je Abruf, über den Tag verteilt
  const ws=[...new Set(data.d.flatMap(d=>d.p.map(p=>p[0])))];let ok=0;
- try{for(let i=0;i<ws.length&&!paused();i+=3)await Promise.all(ws.slice(i,i+3).map(w=>quote(w,map,R,st).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true})));
+ try{for(let i=0;i<ws.length&&!hit;i+=3)await Promise.all(ws.slice(i,i+3).map(w=>quote(w,map,R,st).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true})));
   ls.set(K_MAP,map);delete R.budget;ls.set(K_REF,R);
   if(ok){Q.t=new Date().toISOString();Q.miss=miss;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
    for(const d of data.d){const v=Math.round(calc(d,Q).val*100)/100;T[d.n]={prev:T[d.n]?.cur??null,cur:v}}
    for(const w of ws){const p=Q.q[w]?.price;if(p!=null)T['w:'+w]={prev:T['w:'+w]?.cur??null,cur:Math.round(p*1e4)/1e4}}ls.set(K_TICK,T)}
-  if(paused())toast(`onvista bremst – Abrufe pausieren bis ${hhmm(pauseUntil())} Uhr`);else if(manual||!ok)toast(ok?`Kurse aktualisiert: ${ok} von ${ws.length}`:'onvista nicht erreichbar – letzter Stand bleibt')}
+  if(hit){hitAt=hit;toast('onvista sperrt (zu viele Anfragen) – später mit ↻ erneut versuchen oder Router neu starten')}else if(manual||!ok)toast(ok?`Kurse aktualisiert: ${ok} von ${ws.length}`:'onvista nicht erreichbar – letzter Stand bleibt')}
  finally{busy=false;$('#fetch').classList.remove('busy');render()}}
 
 /* ---- Rechnen ----
@@ -229,7 +229,7 @@ let C=[],T={};
 const dot=k=>{const t=T[k];if(t?.prev==null||t.cur==null)return '';const dv=t.cur-t.prev;return Math.abs(dv)<0.00005?'eq':dv>0?'up':'dn'};
 const perfTxt=(a,p)=>a==null?'':` (<em class="${a>=0?'p':'n'}">${sgn(a)} | ${p==null?'–':pc(p)}</em>)`;
 function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R=ls.get(K_REF,{r:{}}),st=starts();T=ls.get(K_TICK,{});
- const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=paused()?'Pause bis '+hhmm(pauseUntil()):t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
+ const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
  if(!data){M.innerHTML=`<div class="empty"><b>Noch keine Bestände.</b><button class="big" data-paste>📋 Link einfügen</button>Vorher den WealthOS-Link kopieren: in der Mail den Link lange drücken → <b>Link kopieren</b>. Oder in Safari den Link öffnen und dort auf <b>Für das Home-Symbol kopieren</b> tippen.<br><br>Den Link erzeugt WealthOS am PC: Einstellungen → <b>📱 Mobil</b> → Depots anhaken → <b>Link kopieren</b>.</div>`;return}
  applyColors();C=data.d.map(d=>({d,...calc(d,Q,R,st)}));const fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0),wide=wideOn();
  const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">${sh('name','NAME')} · ${sh('v','WERT €')} · ${sh('perf','PERF. %')}</span><div class="hm">${PER.map((p,i)=>sh('p'+i,p[0],'i')).join('')}</div>${sh('pct','HEUTE')}${sh('day','€')}</div>
