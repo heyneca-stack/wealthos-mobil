@@ -71,6 +71,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hm i{font-style:normal;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:#2a3139}
 .hm i.g{background:var(--zg);color:#fff}.hm i.y{background:var(--zy);color:var(--ink)}.hm i.o{background:var(--zo);color:var(--ink)}.hm i.r{background:var(--zr);color:#fff}
 .whd .hm i{background:transparent;height:auto;font-size:10px;font-weight:600;color:var(--sub)}
+[data-s]{cursor:pointer;-webkit-user-select:none;user-select:none}.son{color:var(--toast)!important}
+.whd .hm i.son{color:var(--toast)}
 .foot{margin-top:10px;font-size:11px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 12px}
 .foot .w{color:var(--toast)}
 .empty{background:var(--panel);padding:16px;margin-top:12px;font-size:13px;color:var(--sub)}
@@ -110,7 +112,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <main id="main"></main>
 <script>
 (()=>{'use strict';
-const VERSION='M5',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',EVERY=15*60e3;
+const VERSION='M6',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
 const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
@@ -210,6 +212,14 @@ function calc(d,Q,R,st){let val=d.x||0,pre=d.x||0,day=0,has=false;const by=new M
   const den=Vs+F;return den>0?100*(val-Vs-F)/den:null});
  return out}
 
+/* ---- Sortierung der Werte (M6): Tippen auf einen Spaltenkopf sortiert, nochmal tippen dreht um, ein drittes Mal zurück
+   zur Grundsortierung (Wert in €, größter oben). Leere Werte (graue Kacheln, kein Kurs) stehen immer unten. ---- */
+const sortState=()=>ls.get(K_SORT,{k:'v',d:-1}),firstDir=k=>k==='name'?1:-1;
+const sortKey=k=>({v:r=>r.v,name:r=>r.name.toLowerCase(),perf:r=>r.perfPct,pct:r=>r.pct,day:r=>r.day}[k]||(k[0]==='p'?r=>r.h?.[+k.slice(1)]??null:r=>r.v));
+function sortRows(a){const s=sortState(),f=sortKey(s.k);return a.slice().sort((x,y)=>{const A=f(x),B=f(y);if(A==null&&B==null)return y.v-x.v;if(A==null)return 1;if(B==null)return -1;return (A<B?-1:A>B?1:0)*s.d||y.v-x.v})}
+const sh=(k,label,tag='span')=>{const s=sortState(),on=s.k===k;return `<${tag} data-s="${k}" class="${on?'son':''}">${label}${on?(s.d>0?' ▲':' ▼'):''}</${tag}>`};
+function sortTap(k){const c=sortState();ls.set(K_SORT,c.k!==k?{k,d:firstDir(k)}:c.d===firstDir(k)?{k,d:-c.d}:{k:'v',d:-1});render()}
+
 /* ---- Zeichnen ---- */
 const open=new Set(ls.get(K_OPEN,[])),standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const LAND=matchMedia('(orientation: landscape)');
@@ -221,11 +231,11 @@ function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R=ls.get(K_REF,
  const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=paused()?'Pause bis '+hhmm(pauseUntil()):t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
  if(!data){M.innerHTML=`<div class="empty"><b>Noch keine Bestände.</b><button class="big" data-paste>📋 Link einfügen</button>Vorher den WealthOS-Link kopieren: in der Mail den Link lange drücken → <b>Link kopieren</b>. Oder in Safari den Link öffnen und dort auf <b>Für das Home-Symbol kopieren</b> tippen.<br><br>Den Link erzeugt WealthOS am PC: Einstellungen → <b>📱 Mobil</b> → Depots anhaken → <b>Link kopieren</b>.</div>`;return}
  applyColors();C=data.d.map(d=>({d,...calc(d,Q,R,st)}));const fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0),wide=wideOn();
- const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">DEPOT · WERT</span><div class="hm">${PER.map(p=>`<i>${p[0]}</i>`).join('')}</div><span>HEUTE</span><span>€</span></div>
+ const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">${sh('name','NAME')} · ${sh('v','WERT €')} · ${sh('perf','PERF. %')}</span><div class="hm">${PER.map((p,i)=>sh('p'+i,p[0],'i')).join('')}</div>${sh('pct','HEUTE')}${sh('day','€')}</div>
   ${C.map((c,i)=>`<div class="wr" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${eur(c.val)}${perfTxt(c.perf,c.perfPct)}</span></span><div class="hm">${(c.h||PER.map(()=>null)).map(tile).join('')}</div>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></div>
-   ${open.has(c.d.n)?c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<div class="wr ps" data-i="${i}" data-w="${esc(r.w)}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(r.name)}</b><span>${eur(r.v)}${perfTxt(r.perf,r.perfPct)}</span></span><div class="hm">${(r.h||PER.map(()=>null)).map(tile).join('')}</div>${box(r.pct,dot('w:'+r.w))}<span class="ch ${r.day==null?'':r.day>=0?'p':'n'}">${r.day==null?'–':sgn(r.day)}</span></div>`).join('')+(c.d.x&&c.rows.length?`<div class="wr ps" style="cursor:default"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>Ohne WKN (fest)</b><span>${eur(c.d.x)}</span></span></div>`:''):''}`).join('')}</div>`
+   ${open.has(c.d.n)?sortRows(c.rows).map(r=>`<div class="wr ps" data-i="${i}" data-w="${esc(r.w)}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(r.name)}</b><span>${eur(r.v)}${perfTxt(r.perf,r.perfPct)}</span></span><div class="hm">${(r.h||PER.map(()=>null)).map(tile).join('')}</div>${box(r.pct,dot('w:'+r.w))}<span class="ch ${r.day==null?'':r.day>=0?'p':'n'}">${r.day==null?'–':sgn(r.day)}</span></div>`).join('')+(c.d.x&&c.rows.length?`<div class="wr ps" style="cursor:default"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>Ohne WKN (fest)</b><span>${eur(c.d.x)}</span></span></div>`:''):''}`).join('')}</div>`
  :`<div class="list">${C.map((c,i)=>`<div class="dep"><button class="row" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${c.perf==null?eur(c.val):`${sgn(c.perf)}${c.perfPct==null?'':` (<em class="${c.perf>=0?'p':'n'}">${pc(c.perfPct)}</em>)`}`}</span></span>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></button>
-  ${open.has(c.d.n)?`<div class="pos"><table><tr><th>Wert</th><th>Kurs</th><th>Heute</th><th>€</th></tr>${c.rows.slice().sort((a,b)=>b.v-a.v).map(r=>`<tr data-i="${i}" data-w="${esc(r.w)}"><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.fb?'fb':''}">${num(r.price)}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+num(Math.abs(r.pct),1)}</td><td>${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>`;
+  ${open.has(c.d.n)?`<div class="pos"><table><tr>${sh('name','Wert','th')}${sh('perf','Perf.','th')}${sh('pct','Heute','th')}${sh('v','€','th')}</tr>${sortRows(c.rows).map(r=>`<tr data-i="${i}" data-w="${esc(r.w)}"><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.perfPct==null?'':r.perfPct>=0?'p':'n'}">${r.perfPct==null?'–':pc(r.perfPct)}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+num(Math.abs(r.pct),1)}</td><td class="${r.fb?'fb':''}">${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>`;
  M.innerHTML=body+`${!standalone&&/[#&]w=/.test(location.hash)?`<div class="hand">Für das Home-Symbol: hier kopieren, dann die App über das Symbol öffnen und „Link einfügen“ tippen.<button data-copy>Für das Home-Symbol kopieren</button></div>`:''}
  <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: onvista${!autoOn()?' · Automatik aus: nur ↻':autoTime()?' · alle 15 Min.':' · Nachtruhe/Wochenende: nur ↻'}</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}${data.v<2?'<span class="w">Für Zeiträume und Performance neuen Link aus WealthOS übertragen</span>':Date.now()-Date.parse(data.t)>120*864e5?'<span class="w">Link älter als 4 Monate – bitte neu übertragen</span>':''}<span>${VERSION}</span></div>`}
 
@@ -245,6 +255,7 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('[data-paste]')){let t='';try{t=await navigator.clipboard.readText()}catch(_){}
   if(!t){toast('Kein Link in der Zwischenablage – bitte über ⚙ einfügen');return}try{await take(await fromText(t))}catch(err){toast('Nicht übernommen: '+err.message)}return}
  if(e.target.closest('[data-copy]')){try{await navigator.clipboard.writeText(location.href);toast('Kopiert – jetzt die App über das Home-Symbol öffnen und „Link einfügen“ tippen')}catch(_){toast('Kopieren nicht möglich – Link in der Mail lange drücken → Link kopieren')}return}
+ const so=e.target.closest('[data-s]');if(so){sortTap(so.dataset.s);return}
  const w=e.target.closest('[data-w]');if(w){info(+w.dataset.i,w.dataset.w);return}
  const r=e.target.closest('.row,.wr[data-i]');if(!r)return;const i=+r.dataset.i,b=r.getBoundingClientRect();
  if(e.clientX-b.left>b.width/2){info(i);return}   // rechte Hälfte: Info
