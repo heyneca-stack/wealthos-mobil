@@ -80,6 +80,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .big{display:block;width:100%;margin:12px 0 4px;background:var(--toast);color:var(--ink);border:0;padding:12px;font-weight:800;font-size:15px}
 .hand{background:var(--toast);color:var(--ink);padding:10px 12px;margin-top:10px;font-size:12.5px;font-weight:600}
 .hand button{display:block;width:100%;margin-top:8px;background:var(--ink);color:var(--toast);border:0;padding:10px;font-weight:800;font-size:14px}
+#busybar{position:fixed;left:0;right:0;top:0;z-index:30;background:var(--toast);color:var(--ink);font-weight:700;font-size:12.5px;text-align:center;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);background:var(--toast);color:var(--ink);padding:9px 14px;font-weight:700;font-size:12.5px;box-shadow:0 12px 34px rgba(0,0,0,.55);max-width:92vw;z-index:20}
 .veil{position:fixed;inset:0;background:rgba(5,8,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 .dlg{background:var(--panel2);border:1px solid #2f3b47;width:min(460px,100%);max-height:100%;overflow:auto;padding:14px}
@@ -113,7 +114,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 (()=>{'use strict';
 /* Versionen ab V007-001 (vorher M2–M7). Für App-Stände M7, die nur „M+Zahl“ erkennen: VERSION='M99' */
-const VERSION='V007-003',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
+const VERSION='V007-017',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
 const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
@@ -153,7 +154,17 @@ function dec(){if(decCache?.data===data)return decCache.m;const m=new Map();for(
 /* Sperre (V007-003): Antwortet onvista mit 429 „zu viele Anfragen“, bricht der Abruf ab und ein Hinweis erscheint. Keine Pause:
    ↻ versucht es sofort wieder, die Automatik wartet danach 15 Minuten. Alte Pausen-Einträge werden entfernt. */
 let hit=0;try{localStorage.removeItem('wom_pause');localStorage.removeItem('wom_step')}catch(_){}
-async function J(u){if(hit)throw new Error('zu viele Anfragen');const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});
+/* V007-016: Zähler je Art der Anfrage (⚙ zeigt heute / letzte Stunde / davon zu viele) */
+const K_LOG='wom_log';
+function cnt(u,code){const k=u==='tradegate'?'Tradegate':/currencies\//.test(u)?'Wechselkurse':/eod_history/.test(u)?'Kursverläufe':/instruments\/query/.test(u)?'WKN-Suche':'Kurse';
+ const d=isoLocal(new Date()),now=Date.now();let L=ls.get(K_LOG,null);if(!L||L.d!==d)L={d,c:{},e:0,t:[]};L.c[k]=(L.c[k]||0)+1;if(code===429)L.e++;L.t=L.t.filter(x=>now-x<36e5);L.t.push(now);ls.set(K_LOG,L)}
+function logHtml(){const L=ls.get(K_LOG,null);if(!L||L.d!==isoLocal(new Date()))return 'onvista heute: noch keine Anfrage.';const sum=Object.values(L.c).reduce((a,b)=>a+b,0);
+ return `onvista heute: <b>${sum}</b> Anfragen · letzte Stunde ${L.t.filter(x=>Date.now()-x<36e5).length}${L.e?` · <span style="color:var(--neg)">${L.e}× zu viele</span>`:''}<br>${Object.entries(L.c).map(([k,v])=>esc(k)+' '+v).join(' · ')}`}
+/* Handelszeit Mo–Fr 08:00–22:05: außerhalb fragt ↻ nur Werte, die den Schlusskurs des letzten Handelstags noch nicht haben */
+function session(){const n=new Date(),wd=n.getDay(),m=n.getHours()*60+n.getMinutes(),open=wd>=1&&wd<=5&&m>=480&&m<1325,d=new Date(n);
+ if(!open&&!(wd>=1&&wd<=5&&m>=1325))do{d.setDate(d.getDate()-1)}while(d.getDay()===0||d.getDay()===6);return {open,last:isoLocal(d)}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function J(u){if(hit)throw new Error('zu viele Anfragen');const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});cnt(u,r.status);
  if(r.status===429){hit=Date.now();throw new Error('zu viele Anfragen')}
  if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function resolve(w,map){if(map[w]?.isin)return map[w];const d=await J(API+'instruments/query?searchValue='+encodeURIComponent(w));
@@ -175,18 +186,31 @@ async function quote(w,map,R,st){const m=await resolve(w,map);if(!m)throw new Er
  const f=await fx(q.isoCurrency||'EUR');if(!f)throw new Error('ohne Umrechnungskurs');
  if(R.r[w]===undefined&&R.budget>0){R.budget--;try{R.r[w]=await refs(s,q,m,st)}catch(_){/* nächster Abruf versucht es erneut */}}
  return {price:Number(q.last)*f,prev:Number(q.previousLast)>0?Number(q.previousLast)*f:null,at:q.datetimeLast||null,name:m.name}}
+/* V007-017 Ersatzquelle Tradegate (inoffiziell, EUR, über die ISIN): nur wenn onvista sperrt oder einen Wert nicht liefert */
+let tgBlock=false;
+async function tg(w,map,ses){const isin=map[w]?.isin;if(!isin||tgBlock)throw new Error('kein Ersatz');let r;
+ try{r=await fetch('https://www.tradegatebsx.com/refresh.php?isin='+encodeURIComponent(isin),{cache:'no-store'})}catch(e){tgBlock=true;throw e}
+ cnt('tradegate',r.status);if(r.status===429)tgBlock=true;if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),n=v=>typeof v==='number'?v:Number(String(v??'').replace(/\./g,'').replace(',','.'));
+ const last=n(j.last),close=n(j.close),bid=n(j.bid),p=last>0?last:bid>0?bid:close;if(!(p>0))throw new Error('kein Kurs');
+ const d=ses.open?new Date():new Date(ses.last+'T21:00:00');return {price:p,prev:close>0?close:null,at:d.toISOString(),name:map[w]?.name||'',tg:true}}
 let busy=false,hitAt=0;
-async function fetchAll(manual){if(busy||!data)return;if(!manual&&hitAt&&Date.now()-hitAt<15*60e3)return;busy=true;hit=0;$('#fetch').classList.add('busy');$('#stamp').textContent='…';
+async function fetchAll(manual){if(busy||!data)return;if(!manual&&hitAt&&Date.now()-hitAt<15*60e3)return;
  const map=ls.get(K_MAP,{}),Q=ls.get(K_Q,{t:null,q:{}}),miss=[],today=isoLocal(new Date()),st=starts();for(const k in fxCache)delete fxCache[k];
  let R=ls.get(K_REF,null);if(!R||R.d!==today)R={d:today,r:{}};R.budget=15;   // Kursverläufe für die Kacheln: höchstens 15 Werte je Abruf, über den Tag verteilt
- const ws=[...new Set(data.d.flatMap(d=>d.p.map(p=>p[0])))];let ok=0;
- try{for(let i=0;i<ws.length&&!hit;i+=3)await Promise.all(ws.slice(i,i+3).map(w=>quote(w,map,R,st).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true})));
+ const all=[...new Set(data.d.flatMap(d=>d.p.map(p=>p[0])))],ses=session(),qday=w=>{const a=Q.q[w]?.at;return a?isoLocal(new Date(typeof a==='number'?a*1000:a)):null};
+ const ws=all.filter(w=>ses.open||!(qday(w)&&qday(w)>=ses.last)),skip=all.length-ws.length;let ok=0;
+ if(!ws.length){if(manual)toast(`Kein Abruf nötig: alle ${all.length} Werte haben den Schlusskurs vom ${ses.last.split('-').reverse().join('.')}`);return}
+ busy=true;hit=0;$('#fetch').classList.add('busy');$('#stamp').textContent='…';bar(`Kurse werden geladen … 0/${ws.length}`);
+ tgBlock=false;let nTg=0;
+ try{for(let i=0;i<ws.length;i++){const w=ws[i];await (hit?Promise.reject(new Error('gesperrt')):quote(w,map,R,st)).catch(()=>tg(w,map,ses).then(x=>{nTg++;return x})).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true});bar(`Kurse werden geladen … ${i+1}/${ws.length}${nTg?` · ${nTg} von Tradegate`:''}`);if(i<ws.length-1)await wait(250)}
   ls.set(K_MAP,map);delete R.budget;ls.set(K_REF,R);
-  if(ok){Q.t=new Date().toISOString();Q.miss=miss;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
+  if(ok){Q.t=new Date().toISOString();Q.miss=miss;Q.tg=nTg;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
    for(const d of data.d){const v=Math.round(calc(d,Q).val*100)/100;T[d.n]={prev:T[d.n]?.cur??null,cur:v}}
    for(const w of ws){const p=Q.q[w]?.price;if(p!=null)T['w:'+w]={prev:T['w:'+w]?.cur??null,cur:Math.round(p*1e4)/1e4}}ls.set(K_TICK,T)}
-  if(hit){hitAt=hit;toast('onvista sperrt (zu viele Anfragen) – später mit ↻ erneut versuchen oder Router neu starten')}else if(manual||!ok)toast(ok?`Kurse aktualisiert: ${ok} von ${ws.length}`:'onvista nicht erreichbar – letzter Stand bleibt')}
- finally{busy=false;$('#fetch').classList.remove('busy');render()}}
+  if(hit)hitAt=hit;if(nTg)toast(`onvista ${hit?'sperrt':'lückenhaft'} – ${nTg} Kurse von Tradegate (Ersatz)${miss.length?`, ${miss.length} ohne Kurs`:''}`);else if(hit){hitAt=hit;toast('onvista sperrt (zu viele Anfragen) – Tradegate ebenfalls nicht erreichbar')}else if(manual||!ok)toast(ok?`Kurse aktualisiert: ${ok} von ${ws.length}${skip?` · ${skip} hatten schon den Schlusskurs`:''}`:'onvista nicht erreichbar – letzter Stand bleibt')}
+ finally{busy=false;bar(null);$('#fetch').classList.remove('busy');render()}}
+/* Gelbe Leiste oben, solange abgerufen wird */
+function bar(t){let b=document.getElementById('busybar');if(!t){b?.remove();return}if(!b){b=document.createElement('div');b.id='busybar';document.body.appendChild(b)}b.textContent=t}
 
 /* ---- Rechnen ----
    Performance (Klammer): Wert heute − investiert (egal wann), in % des investierten Betrags.
@@ -229,7 +253,7 @@ let C=[],T={};
 const dot=k=>{const t=T[k];if(t?.prev==null||t.cur==null)return '';const dv=t.cur-t.prev;return Math.abs(dv)<0.00005?'eq':dv>0?'up':'dn'};
 const perfTxt=(a,p)=>a==null?'':` (<em class="${a>=0?'p':'n'}">${sgn(a)} | ${p==null?'–':pc(p)}</em>)`;
 function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R=ls.get(K_REF,{r:{}}),st=starts();T=ls.get(K_TICK,{});
- const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
+ const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(Q.tg?' TG':''):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
  if(!data){M.innerHTML=`<div class="empty"><b>Noch keine Bestände.</b><button class="big" data-paste>📋 Link einfügen</button>Vorher den WealthOS-Link kopieren: in der Mail den Link lange drücken → <b>Link kopieren</b>. Oder in Safari den Link öffnen und dort auf <b>Für das Home-Symbol kopieren</b> tippen.<br><br>Den Link erzeugt WealthOS am PC: Einstellungen → <b>📱 Mobil</b> → Depots anhaken → <b>Link kopieren</b>.</div>`;return}
  applyColors();C=data.d.map(d=>({d,...calc(d,Q,R,st)}));const fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0),wide=wideOn();
  const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">${sh('name','NAME')} · ${sh('v','WERT €')} · ${sh('perf','PERF. %')}</span><div class="hm">${PER.map((p,i)=>sh('p'+i,p[0],'i')).join('')}</div>${sh('pct','HEUTE')}${sh('day','€')}</div>
@@ -270,6 +294,7 @@ $('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';
  <div class="seg"><span>Kurse automatisch<br><small style="color:var(--sub);font-size:11px">Mo–Fr 7–23 Uhr, alle 15 Min.</small></span><div><button data-a="1" class="${autoOn()?'on':''}">An</button><button data-a="0" class="${autoOn()?'':'on'}">Aus</button></div></div>
  <div class="seg"><span>Querformat</span><div><button data-v="heat" class="${view!=='simple'?'on':''}">Heatmap</button><button data-v="simple" class="${view==='simple'?'on':''}">Einfach</button></div></div>
  <p>${data?`${data.d.length} Depot${data.d.length===1?'':'s'} (${data.d.map(d=>esc(d.n)).join(', ')}) · übertragen ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Noch keine Bestände.'}</p>
+ <p style="font-size:11.5px;color:var(--sub)">${logHtml()}</p>
  <p>Neuen Link aus WealthOS (📱 Mobil → Link kopieren) hier einfügen:</p><textarea id="lnk" placeholder="https://…#w=…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
  <div class="f">${data?'<button class="del" data-del>Löschen</button>':''}<button class="sec" data-x>Abbrechen</button><button class="go" data-ok>Übernehmen</button></div></div>`;
  document.body.appendChild(v);
