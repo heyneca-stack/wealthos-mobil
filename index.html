@@ -114,7 +114,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 (()=>{'use strict';
 /* Versionen ab V007-001 (vorher M2–M7). Für App-Stände M7, die nur „M+Zahl“ erkennen: VERSION='M99' */
-const VERSION='V007-020',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
+const VERSION='V007-022',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
 const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
@@ -190,7 +190,9 @@ async function quote(w,map,R,st){const m=await resolve(w,map);if(!m)throw new Er
    Fehlt die ISIN, wird sie einmal bei onvista gesucht und gemerkt (K_MAP). */
 const K_SRC='wom_src',srcMode=()=>{const m=ls.get(K_SRC,'onv');return ['onv','tg','tgonly'].includes(m)?m:'onv'},SRC_LBL={onv:'onvista, sonst Tradegate',tg:'Tradegate, sonst onvista',tgonly:'nur Tradegate'};
 let tgBlock=false;
-async function tg(w,map,ses){if(tgBlock)throw new Error('Tradegate nicht erreichbar');if(!map[w]?.isin)await resolve(w,map);const isin=map[w]?.isin;if(!isin)throw new Error('keine ISIN');let r;
+/* V007-022: Name und ISIN kommen mit dem Link (d.p[i][5], [6]) */
+const linkRow=w=>{for(const d of data?.d||[])for(const p of d.p)if(p[0]===w)return p;return null},linkIsin=w=>linkRow(w)?.[6]||'',linkName=w=>linkRow(w)?.[5]||'';
+async function tg(w,map,ses){if(tgBlock)throw new Error('Tradegate nicht erreichbar');const li=linkIsin(w);if(li&&map[w]?.isin!==li)map[w]={...(map[w]||{}),isin:li,name:map[w]?.name||linkName(w)};if(!map[w]?.isin)await resolve(w,map);const isin=map[w]?.isin;if(!isin)throw new Error('keine ISIN');let r;
  try{r=await fetch('https://www.tradegatebsx.com/refresh.php?isin='+encodeURIComponent(isin),{cache:'no-store'})}catch(e){tgBlock=true;throw e}
  cnt('tradegate',r.status);if(r.status===429)tgBlock=true;if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),n=v=>typeof v==='number'?v:Number(String(v??'').replace(/\./g,'').replace(',','.'));
  const last=n(j.last),close=n(j.close),bid=n(j.bid),p=last>0?last:bid>0?bid:close;if(!(p>0))throw new Error('kein Kurs');
@@ -223,9 +225,9 @@ function bar(t){let b=document.getElementById('busybar');if(!t){b?.remove();retu
    Liegt der Stichtag nach dem letzten Wert im Link, rechnet die App den Depotwert am Stichtag aus Stück × Stichtagskurs.
    Fehlt im Link ein Wert nahe am Stichtag (Link älter als rund 4 Monate), bleibt die Kachel grau. */
 function calc(d,Q,R,st){let val=d.x||0,pre=d.x||0,day=0,has=false;const by=new Map();
- for(const [w,qty,fb,cost,buy] of d.p){const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
+ for(const [w,qty,fb,cost,buy,nm] of d.p){const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
   val+=v;pre+=prev!=null?qty*prev:v;if(prev!=null){day+=qty*(price-prev);has=true}
-  let r=by.get(w);if(!r)by.set(w,r={w,name:q?.name||w,qty:0,v:0,cost:0,hasCost:cost!=null,n:0,buy:0,price,prev,pct:prev?100*(price/prev-1):null,fb:!q});
+  let r=by.get(w);if(!r)by.set(w,r={w,name:q?.name||nm||w,qty:0,v:0,cost:0,hasCost:cost!=null,n:0,buy:0,price,prev,pct:prev?100*(price/prev-1):null,fb:!q});
   r.qty+=qty;r.v+=v;r.n++;if(cost!=null)r.cost+=cost;if(buy&&(!r.buy||buy<r.buy))r.buy=buy}
  const rows=[...by.values()].map(r=>({...r,day:r.prev!=null?r.qty*(r.price-r.prev):null,perf:r.hasCost&&r.cost>0?r.v-r.cost:null,perfPct:r.hasCost&&r.cost>0?100*(r.v/r.cost-1):null}));
  const out={val,day:has?day:null,pct:has&&pre>0?100*day/pre:null,rows,perf:d.i!=null?val-d.i:null,perfPct:d.i>0?100*(val/d.i-1):null};
