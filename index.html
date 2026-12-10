@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>WealthOS mobil</title>
-<!-- WealthOS mobil: Kursansicht für iPhone/iPad. Enthält keine Daten. Bestände kommen nur über den Link aus WealthOS (Teil hinter #, wird nie an den Server gesendet) und bleiben im Browser des Geräts. Kurse: api.onvista.de -->
+<!-- WealthOS mobil: Kursansicht für iPhone/iPad. Enthält keine Daten. Bestände kommen nur über den Link aus WealthOS (Teil hinter #, wird nie an den Server gesendet) und bleiben im Browser des Geräts. Kurse: eigener Börsen-Dienst (Adresse und Schlüssel mit dem Link), Tradegate; Wechselkurse: EZB (frankfurter.dev) -->
 <style>
 :root{--bg:#0d1116;--panel:#151b21;--panel2:#1b222a;--line:#26303a;--text:#e8edf2;--sub:#98a7b7;--pos:#62cda0;--neg:#ef8c96;--toast:#a67c00;--ink:#14181d;
  --zg:#00994D;--zy:#FFEC1A;--zo:#FF8833;--zr:#FF2929}
@@ -114,9 +114,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 (()=>{'use strict';
 /* Versionen ab V007-001 (vorher M2–M7). Für App-Stände M7, die nur „M+Zahl“ erkennen: VERSION='M99' */
-const VERSION='V007-024',API='https://api.onvista.de/api/v1/',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_REF='wom_ref',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
-const TYPE={STOCK:'stocks',FUND:'funds',ETF:'etfs',DERIVATIVE:'derivatives',BOND:'bonds',INDEX:'indices'};
-const DE=['Tradegate','gettex','Stuttgart','Frankfurt','Xetra','München','Berlin','Düsseldorf','Hamburg','Lang & Schwarz','Quotrix'];
+const VERSION='V007-031',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
 const PER=[['5J',1850],['3J',1110],['1J',370],['YTD',0],['6M',195],['3M',100],['1M',35],['10TT',14]];
 const $=s=>document.querySelector(s);
@@ -150,69 +148,56 @@ const pairs=a=>{const o=[];let d=0;for(let i=0;i+1<(a||[]).length;i+=2){d+=a[i];
 let decCache=null;
 function dec(){if(decCache?.data===data)return decCache.m;const m=new Map();for(const d of data?.d||[])m.set(d.n,{s:pairs(d.s),f:pairs(d.f)});decCache={data,m};return m}
 
-/* ---- onvista (wie in WealthOS: Tradegate, sonst andere deutsche Börse in EUR, sonst Heimatbörse umgerechnet) ---- */
-/* Sperre (V007-003): Antwortet onvista mit 429 „zu viele Anfragen“, bricht der Abruf ab und ein Hinweis erscheint. Keine Pause:
-   ↻ versucht es sofort wieder, die Automatik wartet danach 15 Minuten. Alte Pausen-Einträge werden entfernt. */
-let hit=0;try{localStorage.removeItem('wom_pause');localStorage.removeItem('wom_step')}catch(_){}
+/* ---- Kurse (V007-030: onvista entfernt) – Börsen-Dienst (mit dem Link aus WealthOS), sonst Tradegate; Wechselkurse von der EZB ---- */
+try{for(const k of ['wom_pause','wom_step','wom_src','wom_ref'])localStorage.removeItem(k)}catch(_){}
 /* V007-016: Zähler je Art der Anfrage (⚙ zeigt heute / letzte Stunde / davon zu viele) */
 const K_LOG='wom_log';
-function cnt(u,code){const k=u==='tradegate'?'Tradegate':/currencies\//.test(u)?'Wechselkurse':/eod_history/.test(u)?'Kursverläufe':/instruments\/query/.test(u)?'WKN-Suche':'Kurse';
- const d=isoLocal(new Date()),now=Date.now();let L=ls.get(K_LOG,null);if(!L||L.d!==d)L={d,c:{},e:0,t:[]};L.c[k]=(L.c[k]||0)+1;if(code===429)L.e++;L.t=L.t.filter(x=>now-x<36e5);L.t.push(now);ls.set(K_LOG,L)}
-function logHtml(){const L=ls.get(K_LOG,null);if(!L||L.d!==isoLocal(new Date()))return 'Heute noch keine Anfrage.';const tgN=L.c.Tradegate||0,sum=Object.values(L.c).reduce((a,b)=>a+b,0)-tgN;
- return `Heute: onvista <b>${sum}</b> · Tradegate <b>${tgN}</b> · letzte Stunde ${L.t.filter(x=>Date.now()-x<36e5).length}${L.e?` · <span style="color:var(--neg)">${L.e}× zu viele</span>`:''}<br>${Object.entries(L.c).map(([k,v])=>esc(k)+' '+v).join(' · ')}`}
-/* Handelszeit Mo–Fr 07:30–22:05 (Tradegate ab 07:30): außerhalb fragt ↻ nur Werte, die den Schlusskurs des letzten Handelstags noch nicht haben */
+function cnt(k,code){const d=isoLocal(new Date()),now=Date.now();let L=ls.get(K_LOG,null);if(!L||L.d!==d)L={d,c:{},e:0,t:[]};L.c[k]=(L.c[k]||0)+1;if(code===429)L.e++;L.t=L.t.filter(x=>now-x<36e5);L.t.push(now);ls.set(K_LOG,L)}
+function logHtml(){const L=ls.get(K_LOG,null);if(!L||L.d!==isoLocal(new Date()))return 'Heute noch keine Anfrage.';
+ return `Heute: ${Object.entries(L.c).map(([k,v])=>esc(k)+' <b>'+v+'</b>').join(' · ')} · letzte Stunde ${L.t.filter(x=>Date.now()-x<36e5).length}${L.e?` · <span style="color:var(--neg)">${L.e}× zu viele</span>`:''}`}
+/* Handelszeit Mo–Fr 07:30–22:05 (Tradegate ab 07:30): bestimmt das Kursdatum (außerhalb = Schlusskurs des letzten Handelstags) */
 function session(){const n=new Date(),wd=n.getDay(),m=n.getHours()*60+n.getMinutes(),open=wd>=1&&wd<=5&&m>=450&&m<1325,d=new Date(n);
  if(!open&&!(wd>=1&&wd<=5&&m>=1325))do{d.setDate(d.getDate()-1)}while(d.getDay()===0||d.getDay()===6);return {open,last:isoLocal(d)}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function J(u){if(hit)throw new Error('zu viele Anfragen');const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});cnt(u,r.status);
- if(r.status===429){hit=Date.now();throw new Error('zu viele Anfragen')}
- if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
-async function resolve(w,map){if(map[w]?.isin)return map[w];const d=await J(API+'instruments/query?searchValue='+encodeURIComponent(w));
- const x=(d.list||[]).find(i=>String(i.wkn||'').toUpperCase()===w.toUpperCase());return x?map[w]={t:x.entityType,isin:x.isin,name:x.name}:null}
-function pick(s){const ql=s.quoteList?.list||[],ok=q=>Number(q.last)>0,mk=q=>q.market?.name||'';
- for(const n of DE){const q=ql.find(q=>ok(q)&&mk(q).includes(n)&&(q.isoCurrency||'EUR')==='EUR');if(q)return q}
- return ql.find(q=>ok(q)&&q.isoCurrency==='EUR')||(s.quote&&ok(s.quote)?s.quote:null)||ql.find(ok)||null}
+/* Wechselkurse: EZB-Referenzkurse über frankfurter.dev (frei, ohne Schlüssel), einmal je Abruf; GBp/GBX = GBP/100 */
 const fxCache={};
 async function fx(c){c=String(c||'EUR').trim();if(c.toUpperCase()==='EUR')return 1;const gbx=/^GB[Xp]$/i.test(c)&&c!=='GBP',k=gbx?'GBP':c.toUpperCase();
- if(!(k in fxCache))fxCache[k]=J(API+'currencies/'+k+'EUR/snapshot').then(d=>Number(d?.quote?.last)||null).catch(()=>null);const r=await fxCache[k];return r?(gbx?r/100:r):null}
-/* Stichtagskurse für die Zeitraum-Kacheln: einmal am Tag je Wert aus dem onvista-Kursverlauf (5 Jahre), gespeichert werden nur 8 Kurse */
-async function refs(s,q,m,st){const ins=s.instrument||{},id=q.market?.idNotation;if(!id||!ins.entityValue)return null;
- const h=await J(API+'instruments/'+(ins.entityType||m.t||'STOCK')+'/'+ins.entityValue+'/eod_history?idNotation='+id+'&range=Y10&startDate='+dIso(st[0]-10));
- const f=await fx(h.isoCurrency||q.isoCurrency||'EUR');if(!f)return null;const t=h.datetimeLast||[],c=h.last||[];
- const pts=[];for(let i=0;i<t.length;i++)if(c[i]>0)pts.push([dn(new Date(t[i]*1000).toISOString().slice(0,10)),c[i]*f]);
- return st.map(S=>{let v=null;for(const [d,p] of pts){if(d>S)break;v=p}return v==null?null:Math.round(v*1e4)/1e4})}
-async function quote(w,map,R,st){const m=await resolve(w,map);if(!m)throw new Error('nicht gefunden');
- const s=await J(API+(TYPE[m.t]||'stocks')+'/ISIN:'+m.isin+'/snapshot'),q=pick(s);if(!q)throw new Error('kein Kurs');
- const f=await fx(q.isoCurrency||'EUR');if(!f)throw new Error('ohne Umrechnungskurs');
- if(R.r[w]===undefined&&R.budget>0){R.budget--;try{R.r[w]=await refs(s,q,m,st)}catch(_){/* nächster Abruf versucht es erneut */}}
- return {price:Number(q.last)*f,prev:Number(q.previousLast)>0?Number(q.previousLast)*f:null,at:q.datetimeLast||null,name:m.name}}
-/* Tradegate (inoffiziell, EUR, über die ISIN). V007-019: Kursquelle in ⚙ wählbar – onvista zuerst, Tradegate zuerst oder nur Tradegate.
-   Fehlt die ISIN, wird sie einmal bei onvista gesucht und gemerkt (K_MAP). */
-const K_SRC='wom_src',srcMode=()=>{const m=ls.get(K_SRC,'onv');return ['onv','tg','tgonly'].includes(m)?m:'onv'},SRC_LBL={onv:'onvista, sonst Tradegate',tg:'Tradegate, sonst onvista',tgonly:'nur Tradegate'};
-let tgBlock=false;
+ if(!(k in fxCache))fxCache[k]=fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols='+k,{cache:'no-store'}).then(r=>{cnt('Wechselkurse',r.status);return r.ok?r.json():null}).then(j=>{const v=Number(j?.rates?.[k]);return v>0?1/v:null}).catch(()=>null);
+ const r=await fxCache[k];return r?(gbx?r/100:r):null}
+/* Tradegate (inoffiziell, EUR, über die ISIN aus dem Link oder dem Speicher K_MAP) */
 /* V007-022: Name und ISIN kommen mit dem Link (d.p[i][5], [6]) */
 const linkRow=w=>{for(const d of data?.d||[])for(const p of d.p)if(p[0]===w)return p;return null},linkIsin=w=>linkRow(w)?.[6]||'',linkName=w=>linkRow(w)?.[5]||'';
-async function tg(w,map,ses){if(tgBlock)throw new Error('Tradegate nicht erreichbar');const li=linkIsin(w);if(li&&map[w]?.isin!==li)map[w]={...(map[w]||{}),isin:li,name:map[w]?.name||linkName(w)};if(!map[w]?.isin)await resolve(w,map);const isin=map[w]?.isin;if(!isin)throw new Error('keine ISIN');let r;
- try{r=await fetch('https://www.tradegatebsx.com/refresh.php?isin='+encodeURIComponent(isin),{cache:'no-store'})}catch(e){tgBlock=true;throw e}
- cnt('tradegate',r.status);if(r.status===429)tgBlock=true;if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),n=v=>typeof v==='number'?v:Number(String(v??'').replace(/\./g,'').replace(',','.'));
+async function tg(w,map,ses){const li=linkIsin(w);if(li&&map[w]?.isin!==li)map[w]={...(map[w]||{}),isin:li,name:map[w]?.name||linkName(w)};const isin=map[w]?.isin;if(!isin)throw new Error('keine ISIN');
+ const r=await fetch('https://www.tradegatebsx.com/refresh.php?isin='+encodeURIComponent(isin),{cache:'no-store'});   // V007-030: kein Abbruch nach einem Fehler – jeder Wert wird gefragt
+ cnt('Tradegate',r.status);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),n=v=>typeof v==='number'?v:Number(String(v??'').replace(/\./g,'').replace(',','.'));
  const last=n(j.last),close=n(j.close),bid=n(j.bid),p=last>0?last:bid>0?bid:close;if(!(p>0))throw new Error('kein Kurs');
  const d=ses.open?new Date():new Date(ses.last+'T21:00:00');return {price:p,prev:close>0?close:null,at:d.toISOString(),name:map[w]?.name||'',tg:true}}
-let busy=false,hitAt=0;
-async function fetchAll(manual){if(busy||!data)return;const mode=srcMode();   // V007-024: keine Sperrzeiten
- const map=ls.get(K_MAP,{}),Q=ls.get(K_Q,{t:null,q:{}}),miss=[],today=isoLocal(new Date()),st=starts();for(const k in fxCache)delete fxCache[k];
- let R=ls.get(K_REF,null);if(!R||R.d!==today)R={d:today,r:{}};R.budget=15;   // Kursverläufe für die Kacheln: höchstens 15 Werte je Abruf, über den Tag verteilt
+/* V007-028 Börsen-Dienst: Adresse und Schlüssel kommen mit dem Link aus WealthOS (data.b). Eine Anfrage für alle Werte,
+   offizielle Tradegate-Geschäfte der Deutschen Börse, 15 Minuten verzögert; was fehlt, holt Tradegate direkt. */
+const dbOk=()=>Array.isArray(data?.b)&&/^https:\/\/[^\s/]+(\/\S*)?$/.test(data.b[0]||'')&&!!data.b[1];
+async function dbAll(ws,map){const ix={};for(const w of ws){const i=linkIsin(w)||map[w]?.isin;if(i)(ix[i]||=[]).push(w)}const out={};if(!Object.keys(ix).length)return out;
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);let r;
+ try{r=await fetch(/\.php$/i.test(data.b[0])?data.b[0]:data.b[0]+'/kurse',{method:'POST',cache:'no-store',signal:c.signal,headers:{'Content-Type':'text/plain'},body:JSON.stringify({a:'kurse',key:data.b[1],isins:Object.keys(ix)})})}finally{clearTimeout(t)}   // V007-031: Schlüssel im Inhalt, kein Vorab-Aufruf
+ cnt('Börse',r.status);if(!r.ok)throw new Error(r.status===401?'Schlüssel falsch':'HTTP '+r.status);const j=await r.json();
+ for(const [i,q] of Object.entries(j.q||{})){if(!(q.p>0))continue;const f=(q.c||'EUR')==='EUR'?1:await fx(q.c);if(!f)continue;
+  for(const w of ix[i]||[])out[w]={price:q.p*f,prev:q.pc>0&&q.pd&&q.pd<q.d?q.pc*f:null,at:q.d+'T'+(q.t||'21:00:00')+'Z',name:map[w]?.name||linkName(w),db:true}}
+ return out}
+let busy=false;
+async function fetchAll(manual){if(busy||!data)return;   // V007-024: keine Sperrzeiten
+ const map=ls.get(K_MAP,{}),Q=ls.get(K_Q,{t:null,q:{}}),miss=[];for(const k in fxCache)delete fxCache[k];
  const all=[...new Set(data.d.flatMap(d=>d.p.map(p=>p[0])))],ses=session();
  const ws=all;let ok=0;
- busy=true;hit=0;$('#fetch').classList.add('busy');$('#stamp').textContent='…';bar(`Kurse werden geladen … 0/${ws.length}`);
- tgBlock=false;let nTg=0;
- try{for(let i=0;i<ws.length;i++){const w=ws[i];const onv=()=>hit?Promise.reject(new Error('gesperrt')):quote(w,map,R,st),tgx=()=>tg(w,map,ses).then(x=>{nTg++;return x});
-   await (mode==='onv'?onv().catch(tgx):mode==='tg'?tgx().catch(onv):tgx()).then(x=>{Q.q[w]=x;ok++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true});bar(`Kurse werden geladen … ${i+1}/${ws.length}${nTg?` · ${nTg} von Tradegate`:''}`);if(i<ws.length-1)await wait(250)}
-  ls.set(K_MAP,map);delete R.budget;ls.set(K_REF,R);
-  if(ok){Q.t=new Date().toISOString();Q.miss=miss;Q.tg=nTg;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
+ busy=true;$('#fetch').classList.add('busy');$('#stamp').textContent='…';bar(`Kurse werden geladen … 0/${ws.length}`);
+ let nTg=0,nDb=0,DB={},dbErr='';
+ if(dbOk()){bar('Kurse werden geladen … Börse');try{DB=await dbAll(ws,map)}catch(e){dbErr=e.message||'nicht erreichbar'}}
+ try{for(let i=0;i<ws.length;i++){const w=ws[i];if(DB[w]){Q.q[w]=DB[w];ok++;nDb++;continue}
+   await tg(w,map,ses).then(x=>{Q.q[w]=x;ok++;nTg++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true});bar(`Kurse werden geladen … ${i+1}/${ws.length}${nTg?` · ${nTg} von Tradegate`:''}`);if(i<ws.length-1&&!DB[ws[i+1]])await wait(1000)}   // Tradegate: eine Anfrage pro Sekunde
+  if(dbErr)toast('Börsen-Dienst: '+dbErr+' – Kurse von Tradegate');
+  ls.set(K_MAP,map);
+  if(ok){Q.t=new Date().toISOString();Q.miss=miss;Q.tg=nTg;Q.db=nDb;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
    for(const d of data.d){const v=Math.round(calc(d,Q).val*100)/100;T[d.n]={prev:T[d.n]?.cur??null,cur:v}}
    for(const w of ws){const p=Q.q[w]?.price;if(p!=null)T['w:'+w]={prev:T['w:'+w]?.cur??null,cur:Math.round(p*1e4)/1e4}}ls.set(K_TICK,T)}
-  if(hit)hitAt=hit;if(mode!=='onv'){if(manual||miss.length)toast(`Kurse: ${nTg} Tradegate${ok-nTg?` · ${ok-nTg} onvista`:''}${miss.length?` · ${miss.length} ohne Kurs`:''}`)}
-  else if(nTg)toast(`onvista ${hit?'sperrt':'lückenhaft'} – ${nTg} Kurse von Tradegate (Ersatz)${miss.length?`, ${miss.length} ohne Kurs`:''}`);else if(hit){hitAt=hit;toast('onvista sperrt (zu viele Anfragen) – Tradegate ebenfalls nicht erreichbar')}else if(manual||!ok)toast(ok?`Kurse aktualisiert: ${ok} von ${ws.length}`:'onvista nicht erreichbar – letzter Stand bleibt')}
+  if(manual||miss.length||!ok)toast(ok?`Kurse: ${[nDb?nDb+' Börse':'',nTg?nTg+' Tradegate':''].filter(Boolean).join(' · ')}${miss.length?` · ${miss.length} ohne Kurs`:''}`:'Keine Kurse erreichbar – letzter Stand bleibt')}
  finally{busy=false;bar(null);$('#fetch').classList.remove('busy');render()}}
 /* Gelbe Leiste oben, solange abgerufen wird */
 function bar(t){let b=document.getElementById('busybar');if(!t){b?.remove();return}if(!b){b=document.createElement('div');b.id='busybar';document.body.appendChild(b)}b.textContent=t}
@@ -257,8 +242,8 @@ const wideOn=()=>LAND.matches&&ls.get(K_VIEW,'heat')!=='simple';
 let C=[],T={};
 const dot=k=>{const t=T[k];if(t?.prev==null||t.cur==null)return '';const dv=t.cur-t.prev;return Math.abs(dv)<0.00005?'eq':dv>0?'up':'dn'};
 const perfTxt=(a,p)=>a==null?'':` (<em class="${a>=0?'p':'n'}">${sgn(a)} | ${p==null?'–':pc(p)}</em>)`;
-function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R=ls.get(K_REF,{r:{}}),st=starts();T=ls.get(K_TICK,{});
- const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(Q.tg?' TG':''):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
+function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R={r:data?.r||{}},st=starts();   // V007-030: Stichtagskurse je Wert kommen mit dem Link (aus den Kursverläufen in WealthOS)T=ls.get(K_TICK,{});
+ const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(Q.db?' B':Q.tg?' TG':''):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
  if(!data){M.innerHTML=`<div class="empty"><b>Noch keine Bestände.</b><button class="big" data-paste>📋 Link einfügen</button>Vorher den WealthOS-Link kopieren: in der Mail den Link lange drücken → <b>Link kopieren</b>. Oder in Safari den Link öffnen und dort auf <b>Für das Home-Symbol kopieren</b> tippen.<br><br>Den Link erzeugt WealthOS am PC: Einstellungen → <b>📱 Mobil</b> → Depots anhaken → <b>Link kopieren</b>.</div>`;return}
  applyColors();C=data.d.map(d=>({d,...calc(d,Q,R,st)}));const fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0),wide=wideOn();
  const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">${sh('name','NAME')} · ${sh('v','WERT €')} · ${sh('perf','PERF. %')}</span><div class="hm">${PER.map((p,i)=>sh('p'+i,p[0],'i')).join('')}</div>${sh('pct','HEUTE')}${sh('day','€')}</div>
@@ -267,7 +252,7 @@ function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R=ls.get(K_REF,
  :`<div class="list">${C.map((c,i)=>`<div class="dep"><button class="row" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${c.perf==null?eur(c.val):`${sgn(c.perf)}${c.perfPct==null?'':` (<em class="${c.perf>=0?'p':'n'}">${pc(c.perfPct)}</em>)`}`}</span></span>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></button>
   ${open.has(c.d.n)?`<div class="pos"><table><tr>${sh('name','Wert','th')}${sh('perf','Perf.','th')}${sh('pct','Heute','th')}${sh('v','€','th')}</tr>${sortRows(c.rows).map(r=>`<tr data-i="${i}" data-w="${esc(r.w)}"><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.perfPct==null?'':r.perfPct>=0?'p':'n'}">${r.perfPct==null?'–':pc(r.perfPct)}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+num(Math.abs(r.pct),1)}</td><td class="${r.fb?'fb':''}">${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>`;
  M.innerHTML=body+`${!standalone&&/[#&]w=/.test(location.hash)?`<div class="hand">Für das Home-Symbol: hier kopieren, dann die App über das Symbol öffnen und „Link einfügen“ tippen.<button data-copy>Für das Home-Symbol kopieren</button></div>`:''}
- <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: ${SRC_LBL[srcMode()]}${!autoOn()?' · Automatik aus: nur ↻':' · alle 15 Min.'}</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}${data.v<2?'<span class="w">Für Zeiträume und Performance neuen Link aus WealthOS übertragen</span>':Date.now()-Date.parse(data.t)>120*864e5?'<span class="w">Link älter als 4 Monate – bitte neu übertragen</span>':''}<span>${VERSION}</span></div>`}
+ <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: ${dbOk()?'Börse, sonst ':''}Tradegate${!autoOn()?' · Automatik aus: nur ↻':' · alle 15 Min.'}</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}${data.v<2?'<span class="w">Für Zeiträume und Performance neuen Link aus WealthOS übertragen</span>':Date.now()-Date.parse(data.t)>120*864e5?'<span class="w">Link älter als 4 Monate – bitte neu übertragen</span>':''}<span>${VERSION}</span></div>`}
 
 /* ---- Infofenster: Depot (rechte Hälfte der Zeile) oder Wert (Tippen auf den Wert) ---- */
 function info(i,w){const c=C[i];if(!c)return;const r=w?c.rows.find(x=>x.w===w):null,o=r||c,col=esc(c.d.c||'#5d6873');
@@ -297,7 +282,7 @@ LAND.addEventListener?.('change',render);
 $('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';const view=ls.get(K_VIEW,'heat');
  v.innerHTML=`<div class="dlg"><h3>Einstellungen <button data-x aria-label="Schließen">✕</button></h3>
  <div class="seg"><span>Kurse automatisch<br><small style="color:var(--sub);font-size:11px">rund um die Uhr, alle 15 Min.</small></span><div><button data-a="1" class="${autoOn()?'on':''}">An</button><button data-a="0" class="${autoOn()?'':'on'}">Aus</button></div></div>
- <div class="seg"><span>Kursquelle</span><div><button data-s="onv" class="${srcMode()==='onv'?'on':''}">onvista</button><button data-s="tg" class="${srcMode()==='tg'?'on':''}">TG zuerst</button><button data-s="tgonly" class="${srcMode()==='tgonly'?'on':''}">nur TG</button></div></div>
+ <p style="font-size:11.5px;color:var(--sub)">Börsen-Dienst: ${dbOk()?'<b style="color:var(--pos,#62cda0)">eingerichtet</b> (kommt mit dem Link aus WealthOS)':'nicht eingerichtet – wird in WealthOS (Einstellungen → Kurse) eingetragen und kommt mit dem nächsten Link'}</p>
  <div class="seg"><span>Querformat</span><div><button data-v="heat" class="${view!=='simple'?'on':''}">Heatmap</button><button data-v="simple" class="${view==='simple'?'on':''}">Einfach</button></div></div>
  <p>${data?`${data.d.length} Depot${data.d.length===1?'':'s'} (${data.d.map(d=>esc(d.n)).join(', ')}) · übertragen ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Noch keine Bestände.'}</p>
  <p style="font-size:11.5px;color:var(--sub)">${logHtml()}</p>
@@ -306,10 +291,9 @@ $('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';
  document.body.appendChild(v);
  v.onclick=async e=>{if(e.target===v||e.target.closest('[data-x]')){v.remove();return}
   const a=e.target.closest('[data-a]');if(a){ls.set(K_AUTO,a.dataset.a==='1');v.querySelectorAll('[data-a]').forEach(b=>b.classList.toggle('on',b===a));render();toast(a.dataset.a==='1'?'Automatischer Abruf an (rund um die Uhr, alle 15 Min.)':'Automatischer Abruf aus – Kurse nur noch mit ↻');return}
-  const q=e.target.closest('[data-s]');if(q){ls.set(K_SRC,q.dataset.s);v.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b===q));render();toast('Kursquelle: '+SRC_LBL[q.dataset.s]);return}
   const s=e.target.closest('[data-v]');if(s){ls.set(K_VIEW,s.dataset.v);v.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b===s));render();return}
   const d=e.target.closest('[data-del]');if(d){if(!d.dataset.ask){d.dataset.ask=1;d.textContent='Wirklich löschen?';return}
-   for(const k of [K_DATA,K_Q,K_OPEN,K_TICK,K_REF])try{localStorage.removeItem(k)}catch(_){}data=null;history.replaceState(null,'',location.pathname);v.remove();render();toast('Bestände gelöscht');return}
+   for(const k of [K_DATA,K_Q,K_OPEN,K_TICK])try{localStorage.removeItem(k)}catch(_){}data=null;history.replaceState(null,'',location.pathname);v.remove();render();toast('Bestände gelöscht');return}
   if(e.target.closest('[data-ok]')){try{const o=await fromText($('#lnk').value);history.replaceState(null,'',location.pathname);v.remove();await take(o)}catch(err){toast('Nicht übernommen: '+err.message)}}}};
 
 /* ---- Start: anzeigen, abrufen, alle 15 Minuten und beim Zurückkehren erneut ---- */
