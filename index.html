@@ -52,6 +52,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pos td:first-child{text-align:left;padding-left:0;white-space:normal;max-width:0;width:100%}
 .pos td:first-child div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pos td:first-child small{color:var(--sub);font-size:10.5px}
+.pos td:first-child small .age{font-weight:600;color:#c8b27a}
 .pos tr[data-w]{cursor:pointer}
 .pos .fb{color:var(--sub)}
 /* Querformat mit Heatmap */
@@ -114,7 +115,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 (()=>{'use strict';
 /* Versionen ab V007-001 (vorher M2–M7). Für App-Stände M7, die nur „M+Zahl“ erkennen: VERSION='M99' */
-const VERSION='V007-032',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
+const VERSION='V007-033',K_DATA='wom_data',K_MAP='wom_map',K_Q='wom_quotes',K_OPEN='wom_open',K_TICK='wom_ticks',K_VIEW='wom_view',K_AUTO='wom_auto',K_SORT='wom_sort',EVERY=15*60e3;
 /* Zeiträume wie in WealthOS am PC (Fenster in Tagen, YTD ab 31.12. des Vorjahres) */
 const PER=[['5J',1850],['3J',1110],['1J',370],['YTD',0],['6M',195],['3M',100],['1M',35],['10TT',14]];
 const $=s=>document.querySelector(s);
@@ -182,6 +183,15 @@ async function dbAll(ws,map){const ix={};for(const w of ws){const i=linkIsin(w)|
  for(const [i,q] of Object.entries(j.q||{})){if(!(q.p>0))continue;const f=(q.c||'EUR')==='EUR'?1:await fx(q.c);if(!f)continue;
   for(const w of ix[i]||[])out[w]={price:q.p*f,prev:q.pc>0&&q.pd&&q.pd<q.d?q.pc*f:null,at:q.d+'T'+(q.t||'21:00:00')+'Z',name:map[w]?.name||linkName(w),db:true}}
  return out}
+/* V007-033 Lang & Schwarz über den Börsen-Dienst (Version 6): Mittelkurs Geld/Brief in EUR, rund 5 Minuten alt.
+   'off' = aus · 'hand' = nur bei ↻ (Standard, kein Dauerverkehr) · 'auto' = auch beim automatischen Abruf */
+const K_LS='wom_ls',lsMode=()=>{const m=ls.get(K_LS,'hand');return ['off','hand','auto'].includes(m)?m:'hand'},LS_LBL={off:'L&S aus',hand:'L&S nur bei ↻',auto:'L&S auch automatisch'};
+async function lsAll(ws,map){const ix={};for(const w of ws){const i=linkIsin(w)||map[w]?.isin;if(i)(ix[i]||=[]).push(w)}const out={};if(!Object.keys(ix).length)return out;
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),40000);let r;
+ try{r=await fetch(/\.php$/i.test(data.b[0])?data.b[0]:data.b[0]+'/ls',{method:'POST',cache:'no-store',signal:c.signal,headers:{'Content-Type':'text/plain'},body:JSON.stringify({a:'ls',key:data.b[1],isins:Object.keys(ix)})})}finally{clearTimeout(t)}
+ cnt('L&S',r.status);if(!r.ok)throw new Error(r.status===401?'Schlüssel falsch':r.status===404?'Börsen-Dienst zu alt (Version 6 nötig)':'HTTP '+r.status);const j=await r.json();
+ for(const [i,q] of Object.entries(j.q||{})){if(!(q.p>0)||!q.ts)continue;for(const w of ix[i]||[])out[w]={price:q.p,prev:q.pc>0?q.pc:null,at:new Date(q.ts*1000).toISOString(),name:map[w]?.name||linkName(w),ls:true}}
+ return out}
 /* V007-032 Kursquelle wählbar: 'db' = Börse, Lücken von Tradegate (Standard) · 'dbonly' = nur Börse · 'tg' = nur Tradegate */
 const K_SRC='wom_quelle',srcMode=()=>{const m=ls.get(K_SRC,'db');return ['db','dbonly','tg'].includes(m)?m:'db'},SRC_LBL={db:'Börse, Lücken von Tradegate',dbonly:'nur Börse',tg:'nur Tradegate'};
 let busy=false;
@@ -190,16 +200,18 @@ async function fetchAll(manual){if(busy||!data)return;   // V007-024: keine Sper
  const all=[...new Set(data.d.flatMap(d=>d.p.map(p=>p[0])))],ses=session();
  const ws=all;let ok=0;
  busy=true;$('#fetch').classList.add('busy');$('#stamp').textContent='…';bar(`Kurse werden geladen … 0/${ws.length}`);
- let nTg=0,nDb=0,DB={},dbErr='';const mode=dbOk()?srcMode():'tg';
- if(mode!=='tg'){bar('Kurse werden geladen … Börse');try{DB=await dbAll(ws,map)}catch(e){dbErr=e.message||'nicht erreichbar'}}
- try{for(let i=0;i<ws.length;i++){const w=ws[i];if(DB[w]){Q.q[w]=DB[w];ok++;nDb++;continue}if(mode==='dbonly'){miss.push(w);if(Q.q[w])Q.q[w].old=true;continue}
-   await tg(w,map,ses).then(x=>{Q.q[w]=x;ok++;nTg++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true});bar(`Kurse werden geladen … ${i+1}/${ws.length}${nTg?` · ${nTg} von Tradegate`:''}`);if(i<ws.length-1&&!DB[ws[i+1]]&&mode!=='dbonly')await wait(1000)}   // Tradegate: eine Anfrage pro Sekunde
-  if(dbErr)toast('Börsen-Dienst: '+dbErr+' – Kurse von Tradegate');
+ let nTg=0,nDb=0,nLs=0,DB={},LS={},dbErr='',lsErr='';const mode=dbOk()?srcMode():'tg',useLs=dbOk()&&(lsMode()==='auto'||manual&&lsMode()==='hand');
+ bar('Kurse werden geladen … '+[useLs?'L&S':'',mode!=='tg'?'Börse':''].filter(Boolean).join(' + '));
+ await Promise.all([useLs?lsAll(ws,map).then(x=>{LS=x}).catch(e=>{lsErr=e.message||'nicht erreichbar'}):0,mode!=='tg'?dbAll(ws,map).then(x=>{DB=x}).catch(e=>{dbErr=e.message||'nicht erreichbar'}):0]);
+ const got=w=>[LS[w],DB[w]].filter(Boolean).reduce((a,b)=>!a||Date.parse(b.at)>Date.parse(a.at)+3e5?b:a,null);   // V007-033: jüngster Kurs, innerhalb von 5 Minuten L&S
+ try{for(let i=0;i<ws.length;i++){const w=ws[i],x=got(w);if(x){Q.q[w]=x;ok++;if(x.ls)nLs++;else nDb++;continue}if(mode==='dbonly'){miss.push(w);if(Q.q[w])Q.q[w].old=true;continue}
+   await tg(w,map,ses).then(x=>{Q.q[w]=x;ok++;nTg++}).catch(e=>{miss.push(w);if(Q.q[w])Q.q[w].old=true});bar(`Kurse werden geladen … ${i+1}/${ws.length}${nTg?` · ${nTg} von Tradegate`:''}`);if(mode!=='dbonly'&&ws.slice(i+1).some(v=>!got(v)))await wait(1000)}   // Tradegate: eine Anfrage pro Sekunde
+  if(dbErr)toast('Börsen-Dienst: '+dbErr+' – Kurse von Tradegate');if(lsErr)toast('L&S: '+lsErr);
   ls.set(K_MAP,map);
-  if(ok){Q.t=new Date().toISOString();Q.miss=miss;Q.tg=nTg;Q.db=nDb;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
+  if(ok){Q.t=new Date().toISOString();Q.miss=miss;Q.tg=nTg;Q.db=nDb;Q.ls=nLs;ls.set(K_Q,Q);const T=ls.get(K_TICK,{});
    for(const d of data.d){const v=Math.round(calc(d,Q).val*100)/100;T[d.n]={prev:T[d.n]?.cur??null,cur:v}}
    for(const w of ws){const p=Q.q[w]?.price;if(p!=null)T['w:'+w]={prev:T['w:'+w]?.cur??null,cur:Math.round(p*1e4)/1e4}}ls.set(K_TICK,T)}
-  if(manual||miss.length||!ok)toast(ok?`Kurse: ${[nDb?nDb+' Börse':'',nTg?nTg+' Tradegate':''].filter(Boolean).join(' · ')}${miss.length?` · ${miss.length} ohne Kurs`:''}`:'Keine Kurse erreichbar – letzter Stand bleibt')}
+  if(manual||miss.length||!ok)toast(ok?`Kurse: ${[nLs?nLs+' L&S':'',nDb?nDb+' Börse':'',nTg?nTg+' Tradegate':''].filter(Boolean).join(' · ')}${miss.length?` · ${miss.length} ohne Kurs`:''}`:'Keine Kurse erreichbar – letzter Stand bleibt')}
  finally{busy=false;bar(null);$('#fetch').classList.remove('busy');render()}}
 /* Gelbe Leiste oben, solange abgerufen wird */
 function bar(t){let b=document.getElementById('busybar');if(!t){b?.remove();return}if(!b){b=document.createElement('div');b.id='busybar';document.body.appendChild(b)}b.textContent=t}
@@ -213,7 +225,7 @@ function bar(t){let b=document.getElementById('busybar');if(!t){b?.remove();retu
 function calc(d,Q,R,st){let val=d.x||0,pre=d.x||0,day=0,has=false;const by=new Map();
  for(const [w,qty,fb,cost,buy,nm] of d.p){const q=Q.q[w],price=q?.price??fb,prev=q?.prev??null,v=qty*price;
   val+=v;pre+=prev!=null?qty*prev:v;if(prev!=null){day+=qty*(price-prev);has=true}
-  let r=by.get(w);if(!r)by.set(w,r={w,name:q?.name||nm||w,qty:0,v:0,cost:0,hasCost:cost!=null,n:0,buy:0,price,prev,pct:prev?100*(price/prev-1):null,fb:!q});
+  let r=by.get(w);if(!r)by.set(w,r={w,name:q?.name||nm||w,qty:0,v:0,cost:0,hasCost:cost!=null,n:0,buy:0,price,prev,pct:prev?100*(price/prev-1):null,fb:!q,age:q?.at?Math.max(0,Math.round((Date.now()-Date.parse(q.at))/6e4)):null});
   r.qty+=qty;r.v+=v;r.n++;if(cost!=null)r.cost+=cost;if(buy&&(!r.buy||buy<r.buy))r.buy=buy}
  const rows=[...by.values()].map(r=>({...r,day:r.prev!=null?r.qty*(r.price-r.prev):null,perf:r.hasCost&&r.cost>0?r.v-r.cost:null,perfPct:r.hasCost&&r.cost>0?100*(r.v/r.cost-1):null}));
  const out={val,day:has?day:null,pct:has&&pre>0?100*day/pre:null,rows,perf:d.i!=null?val-d.i:null,perfPct:d.i>0?100*(val/d.i-1):null};
@@ -245,16 +257,16 @@ let C=[],T={};
 const dot=k=>{const t=T[k];if(t?.prev==null||t.cur==null)return '';const dv=t.cur-t.prev;return Math.abs(dv)<0.00005?'eq':dv>0?'up':'dn'};
 const perfTxt=(a,p)=>a==null?'':` (<em class="${a>=0?'p':'n'}">${sgn(a)} | ${p==null?'–':pc(p)}</em>)`;
 function render(){const M=$('#main'),Q=ls.get(K_Q,{t:null,q:{}}),R={r:data?.r||{}},st=starts();   // V007-030: Stichtagskurse je Wert kommen mit dem Link (aus den Kursverläufen in WealthOS)T=ls.get(K_TICK,{});
- const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(Q.db?' B':Q.tg?' TG':''):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
+ const t=Q.t?new Date(Q.t):null;$('#stamp').textContent=t?t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(Q.ls?' L&S':Q.db?' B':Q.tg?' TG':''):'–';$('#dt').textContent=t?t.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
  if(!data){M.innerHTML=`<div class="empty"><b>Noch keine Bestände.</b><button class="big" data-paste>📋 Link einfügen</button>Vorher den WealthOS-Link kopieren: in der Mail den Link lange drücken → <b>Link kopieren</b>. Oder in Safari den Link öffnen und dort auf <b>Für das Home-Symbol kopieren</b> tippen.<br><br>Den Link erzeugt WealthOS am PC: Einstellungen → <b>📱 Mobil</b> → Depots anhaken → <b>Link kopieren</b>.</div>`;return}
  applyColors();C=data.d.map(d=>({d,...calc(d,Q,R,st)}));const fbN=C.reduce((a,c)=>a+c.rows.filter(r=>r.fb).length,0),wide=wideOn();
  const body=wide?`<div class="wide"><div class="wr whd"><span></span><span class="l">${sh('name','NAME')} · ${sh('v','WERT €')} · ${sh('perf','PERF. %')}</span><div class="hm">${PER.map((p,i)=>sh('p'+i,p[0],'i')).join('')}</div>${sh('pct','HEUTE')}${sh('day','€')}</div>
   ${C.map((c,i)=>`<div class="wr" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${eur(c.val)}${perfTxt(c.perf,c.perfPct)}</span></span><div class="hm">${(c.h||PER.map(()=>null)).map(tile).join('')}</div>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></div>
    ${open.has(c.d.n)?sortRows(c.rows).map(r=>`<div class="wr ps" data-i="${i}" data-w="${esc(r.w)}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(r.name)}</b><span>${eur(r.v)}${perfTxt(r.perf,r.perfPct)}</span></span><div class="hm">${(r.h||PER.map(()=>null)).map(tile).join('')}</div>${box(r.pct,dot('w:'+r.w))}<span class="ch ${r.day==null?'':r.day>=0?'p':'n'}">${r.day==null?'–':sgn(r.day)}</span></div>`).join('')+(c.d.x&&c.rows.length?`<div class="wr ps" style="cursor:default"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>Ohne WKN (fest)</b><span>${eur(c.d.x)}</span></span></div>`:''):''}`).join('')}</div>`
  :`<div class="list">${C.map((c,i)=>`<div class="dep"><button class="row" data-i="${i}"><span class="c" style="background:${esc(c.d.c||'#5d6873')}"></span><span class="nm"><b>${esc(c.d.n)}</b><span>${c.perf==null?eur(c.val):`${sgn(c.perf)}${c.perfPct==null?'':` (<em class="${c.perf>=0?'p':'n'}">${pc(c.perfPct)}</em>)`}`}</span></span>${box(c.pct,dot(c.d.n))}<span class="ch ${c.day==null?'':c.day>=0?'p':'n'}">${c.day==null?'–':sgn(c.day)}</span></button>
-  ${open.has(c.d.n)?`<div class="pos"><table><tr>${sh('name','Wert','th')}${sh('perf','Perf.','th')}${sh('pct','Heute','th')}${sh('v','€','th')}</tr>${sortRows(c.rows).map(r=>`<tr data-i="${i}" data-w="${esc(r.w)}"><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}</small></td><td class="${r.perfPct==null?'':r.perfPct>=0?'p':'n'}">${r.perfPct==null?'–':pc(r.perfPct)}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+num(Math.abs(r.pct),1)}</td><td class="${r.fb?'fb':''}">${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>`;
+  ${open.has(c.d.n)?`<div class="pos"><table><tr>${sh('name','Wert','th')}${sh('perf','Perf.','th')}${sh('pct','Heute','th')}${sh('v','€','th')}</tr>${sortRows(c.rows).map(r=>`<tr data-i="${i}" data-w="${esc(r.w)}"><td><div>${esc(r.name)}</div><small>${esc(r.w)} · ${r.qty.toLocaleString('de-DE',{maximumFractionDigits:4})} St.${r.n>1?` · ${r.n} Käufe`:''}${r.age>=20?` · <b class="age">Kurs ${r.age<60?r.age+' Min.':r.age<1440?Math.floor(r.age/60)+' Std.':Math.floor(r.age/1440)+' Tg.'} alt</b>`:''}</small></td><td class="${r.perfPct==null?'':r.perfPct>=0?'p':'n'}">${r.perfPct==null?'–':pc(r.perfPct)}</td><td class="${r.pct==null?'':zc(r.pct)}">${r.pct==null?'–':(r.pct>=0?'▲':'▼')+num(Math.abs(r.pct),1)}</td><td class="${r.fb?'fb':''}">${eur(r.v)}</td></tr>`).join('')}${c.d.x?`<tr><td><div>Ohne WKN (fest)</div></td><td></td><td></td><td>${eur(c.d.x)}</td></tr>`:''}</table></div>`:''}</div>`).join('')}</div>`;
  M.innerHTML=body+`${!standalone&&/[#&]w=/.test(location.hash)?`<div class="hand">Für das Home-Symbol: hier kopieren, dann die App über das Symbol öffnen und „Link einfügen“ tippen.<button data-copy>Für das Home-Symbol kopieren</button></div>`:''}
- <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: ${dbOk()?SRC_LBL[srcMode()]:'Tradegate'}${!autoOn()?' · Automatik aus: nur ↻':' · alle 15 Min.'}</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}${data.v<2?'<span class="w">Für Zeiträume und Performance neuen Link aus WealthOS übertragen</span>':Date.now()-Date.parse(data.t)>120*864e5?'<span class="w">Link älter als 4 Monate – bitte neu übertragen</span>':''}<span>${VERSION}</span></div>`}
+ <div class="foot"><span>Bestände vom ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span>Kurse: ${dbOk()?SRC_LBL[srcMode()]+' · '+LS_LBL[lsMode()]:'Tradegate'}${!autoOn()?' · Automatik aus: nur ↻':' · alle 15 Min.'}</span>${fbN?`<span class="w">${fbN} ohne aktuellen Kurs (Wert aus WealthOS)</span>`:''}${data.v<2?'<span class="w">Für Zeiträume und Performance neuen Link aus WealthOS übertragen</span>':Date.now()-Date.parse(data.t)>120*864e5?'<span class="w">Link älter als 4 Monate – bitte neu übertragen</span>':''}<span>${VERSION}</span></div>`}
 
 /* ---- Infofenster: Depot (rechte Hälfte der Zeile) oder Wert (Tippen auf den Wert) ---- */
 function info(i,w){const c=C[i];if(!c)return;const r=w?c.rows.find(x=>x.w===w):null,o=r||c,col=esc(c.d.c||'#5d6873');
@@ -285,7 +297,8 @@ $('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';
  v.innerHTML=`<div class="dlg"><h3>Einstellungen <button data-x aria-label="Schließen">✕</button></h3>
  <div class="seg"><span>Kurse automatisch<br><small style="color:var(--sub);font-size:11px">rund um die Uhr, alle 15 Min.</small></span><div><button data-a="1" class="${autoOn()?'on':''}">An</button><button data-a="0" class="${autoOn()?'':'on'}">Aus</button></div></div>
  <p style="font-size:11.5px;color:var(--sub)">Börsen-Dienst: ${dbOk()?'<b style="color:var(--pos,#62cda0)">eingerichtet</b> (kommt mit dem Link aus WealthOS)':'nicht eingerichtet – wird in WealthOS (Einstellungen → Kurse) eingetragen und kommt mit dem nächsten Link'}</p>
- ${dbOk()?`<div class="seg"><span>Kursquelle</span><div><button data-q="db" class="${srcMode()==='db'?'on':''}">Börse + TG</button><button data-q="dbonly" class="${srcMode()==='dbonly'?'on':''}">nur Börse</button><button data-q="tg" class="${srcMode()==='tg'?'on':''}">nur TG</button></div></div>`:''}
+ ${dbOk()?`<div class="seg"><span>Kursquelle</span><div><button data-q="db" class="${srcMode()==='db'?'on':''}">Börse + TG</button><button data-q="dbonly" class="${srcMode()==='dbonly'?'on':''}">nur Börse</button><button data-q="tg" class="${srcMode()==='tg'?'on':''}">nur TG</button></div></div>
+ <div class="seg"><span>L&amp;S<br><small style="color:var(--sub);font-size:11px">Lang &amp; Schwarz, ~5 Min.</small></span><div><button data-l="off" class="${lsMode()==='off'?'on':''}">Aus</button><button data-l="hand" class="${lsMode()==='hand'?'on':''}" style="white-space:nowrap">Nur ↻</button><button data-l="auto" class="${lsMode()==='auto'?'on':''}">Auto</button></div></div>`:''}
  <div class="seg"><span>Querformat</span><div><button data-v="heat" class="${view!=='simple'?'on':''}">Heatmap</button><button data-v="simple" class="${view==='simple'?'on':''}">Einfach</button></div></div>
  <p>${data?`${data.d.length} Depot${data.d.length===1?'':'s'} (${data.d.map(d=>esc(d.n)).join(', ')}) · übertragen ${new Date(data.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Noch keine Bestände.'}</p>
  <p style="font-size:11.5px;color:var(--sub)">${logHtml()}</p>
@@ -294,6 +307,7 @@ $('#cfg').onclick=()=>{const v=document.createElement('div');v.className='veil';
  document.body.appendChild(v);
  v.onclick=async e=>{if(e.target===v||e.target.closest('[data-x]')){v.remove();return}
   const a=e.target.closest('[data-a]');if(a){ls.set(K_AUTO,a.dataset.a==='1');v.querySelectorAll('[data-a]').forEach(b=>b.classList.toggle('on',b===a));render();toast(a.dataset.a==='1'?'Automatischer Abruf an (rund um die Uhr, alle 15 Min.)':'Automatischer Abruf aus – Kurse nur noch mit ↻');return}
+  const lb=e.target.closest('[data-l]');if(lb){ls.set(K_LS,lb.dataset.l);v.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b===lb));render();toast(LS_LBL[lb.dataset.l]);return}
   const qs=e.target.closest('[data-q]');if(qs){ls.set(K_SRC,qs.dataset.q);v.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on',b===qs));render();toast('Kursquelle: '+SRC_LBL[qs.dataset.q]);return}
   const s=e.target.closest('[data-v]');if(s){ls.set(K_VIEW,s.dataset.v);v.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b===s));render();return}
   const d=e.target.closest('[data-del]');if(d){if(!d.dataset.ask){d.dataset.ask=1;d.textContent='Wirklich löschen?';return}
